@@ -9,6 +9,7 @@ export interface AgentContext {
   components?: Array<{ id: string; type: string; x?: number; y?: number }>;
   wires?: Array<{ from: string; to: string; color?: string }>;
   currentState?: unknown;
+  useNativeFunctions?: boolean;
   allTabs?: Array<{
     name: string;
     isActive: boolean;
@@ -266,9 +267,9 @@ export function buildHardwareStudioSystemPrompt(context: AgentContext): string {
     ? context.wires.map(wire => `${wire.from} -> ${wire.to}${wire.color ? ` [${wire.color}]` : ''}`).join('\n')
     : 'none';
   const tabs = context.allTabs?.length ? context.allTabs.map(tab => [
-    `${tab.isActive ? '[ACTIVE] ' : ''}${tab.name}: ${tab.componentCount} components, ${tab.wireCount} wires, ${tab.stepCount} steps`,
+    `${tab.isActive ? '[ACTIVE - see Visible components/connections above] ' : ''}${tab.name}: ${tab.componentCount} components, ${tab.wireCount} wires, ${tab.stepCount} steps`,
     !tab.isActive && tab.components.length ? `Components: ${tab.components.map(item => `${item.id}(${item.type})`).join(', ')}` : '',
-    tab.pinAssignments?.length ? `Occupied pin assignments: ${tab.pinAssignments.join('; ')}` : '',
+    !tab.isActive && tab.pinAssignments?.length ? `Occupied pin assignments: ${tab.pinAssignments.join('; ')}` : '',
     tab.stepOutline?.length ? `Completed steps: ${tab.stepOutline.join(' | ')}` : '',
   ].filter(Boolean).join('\n')).join('\n\n') : 'none';
 
@@ -338,7 +339,7 @@ REQUEST SCOPE
 
 OUTPUT FORMAT ENFORCEMENT (CRITICAL — READ THIS LAST)
 When the user asks to BUILD, MAKE, CREATE, WIRE, DESIGN, or CONSTRUCT anything:
-1. You MUST output a <tutorial> tag containing valid JSON with a non-empty "steps" array.
+1. ${context.useNativeFunctions ? 'Call the `emit_tutorial` function with a valid action and non-empty "steps" array (or output a <tutorial> JSON tag if tool calling is unavailable). For complex multi-subsystem proposals before approval, call `propose_implementation_plan` (or output <implementation_plan>). For explicit terminal requests, call `run_terminal_command`. For explicit step navigation, call `navigate_step`.' : 'You MUST output a <tutorial> tag containing valid JSON with a non-empty "steps" array.'}
 1a. Apply this same requirement to Hindi/Hinglish build requests, including "bana/banao", "bna ke de", "circuit bana do", "jod ke dikhao", and equivalent phrasing. Do not answer a clear hardware-build request with prose alone.
 2. Every step MUST have "add_components" with real component objects (id, type, x, y) OR "add_wiring" with wire objects.
 3. If you only write prose text without a <tutorial> JSON, THE CANVAS WILL BE BLANK. The user will see nothing.

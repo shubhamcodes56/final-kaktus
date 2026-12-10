@@ -300,6 +300,10 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);
 }
 
+function canonicalWireKey(from: string, to: string): string {
+  return [from.trim().toLowerCase(), to.trim().toLowerCase()].sort().join('|');
+}
+
 function endpoint(value: unknown): { componentId: string; pin: string } | null {
   if (typeof value !== 'string') return null;
   const separator = value.indexOf(':');
@@ -308,11 +312,35 @@ function endpoint(value: unknown): { componentId: string; pin: string } | null {
 }
 
 function isGroundPin(pin: string): boolean {
-  return /^(gnd|ground)(?:\.\d+)?$/i.test(pin);
+  return /^(gnd|ground)(?:\.\d+)?$/i.test(pin.trim());
 }
 
 function isPowerPin(pin: string): boolean {
-  return /^(5v|3v3|3\.3v|vin|vcc|12v|24v|vbatt|battery\+?)$/i.test(pin);
+  return /^(?:5v|3v3|3\.3v|3v|1\.8v|vin|vcc|vbus|vsys|vdd|avcc|ioref|vbatt|battery\+|12v|24v)(?:\.\d+)?$/i.test(pin.trim());
+}
+
+export function getComponentFootprint(component: Pick<AgentComponent, 'type'>): { width: number; height: number } {
+  const type = (component.type || '').toLowerCase();
+  if (/arduino|esp32|raspberry|controller/.test(type)) return { width: 190, height: 125 };
+  if (/breadboard/.test(type)) return { width: 190, height: 90 };
+  if (/pca9685|driver_board/.test(type)) return { width: 145, height: 92 };
+  if (/l298n|motor_driver/.test(type)) return { width: 180, height: 135 };
+  if (/servo|sg90|mg996/.test(type)) return { width: 105, height: 88 };
+  if (/motor/.test(type)) return { width: 112, height: 90 };
+  if (/battery|9v/.test(type)) return { width: 88, height: 125 };
+  if (/sensor|ultrasonic|hc-sr04|dht22|pir|mpu6050/.test(type)) return { width: 118, height: 88 };
+  if (/led|resistor|diode|pushbutton|button/.test(type)) return { width: 64, height: 48 };
+  return { width: 145, height: 100 };
+}
+
+function componentsOverlap(a: AgentComponent, b: AgentComponent): boolean {
+  const sizeA = getComponentFootprint(a);
+  const sizeB = getComponentFootprint(b);
+  // Require meaningful overlap (> 12px penetration on both axes) to avoid false positives on adjacent parts
+  const margin = 12;
+  const overlapX = a.x + sizeA.width - margin > b.x && b.x + sizeB.width - margin > a.x;
+  const overlapY = a.y + sizeA.height - margin > b.y && b.y + sizeB.height - margin > a.y;
+  return overlapX && overlapY;
 }
 
 function safeSvg(svg: unknown): boolean {
@@ -400,11 +428,19 @@ export function validateAgentPlan(input: unknown): ValidationResult {
     }
     for (const item of Array.isArray(rawStep.remove_wiring) ? rawStep.remove_wiring : []) {
       if (typeof item === 'string') {
-        for (const [key, wire] of wires) {
-          if (wire.from === item || wire.to === item) wires.delete(key);
+        const trimmed = item.trim();
+        const arrowParts = trimmed.split(/\s*(?:->|<->|--|\|)\s*/);
+        if (arrowParts.length === 2 && arrowParts[0].includes(':') && arrowParts[1].includes(':')) {
+          wires.delete(canonicalWireKey(arrowParts[0], arrowParts[1]));
+        } else {
+          for (const [key, wire] of wires) {
+            if (wire.from.toLowerCase() === trimmed.toLowerCase() || wire.to.toLowerCase() === trimmed.toLowerCase()) {
+              wires.delete(key);
+            }
+          }
         }
       } else if (item && typeof item === 'object' && item.from && item.to) {
-        wires.delete(`${item.from}|${item.to}`);
+        wires.delete(canonicalWireKey(String(item.from), String(item.to)));
       } else {
         errors.push(`${path}.remove_wiring contains an invalid endpoint.`);
       }
@@ -415,6 +451,13 @@ export function validateAgentPlan(input: unknown): ValidationResult {
       rawComponents.forEach((rawComponent, componentIndex) => {
         const component = normalizeComponent(rawComponent, `${path}.add_components[${componentIndex}]`, errors, warnings);
         if (component) {
+          for (const existing of components.values()) {
+            if (existing.id !== component.id && componentsOverlap(existing, component)) {
+              warnings.push(
+                `${path}.add_components[${componentIndex}] (${component.id} at ${component.x},${component.y}) overlaps with ${existing.id} (${existing.x},${existing.y}). Increase spacing to avoid crowded layout.`,
+              );
+            }
+          }
           components.set(component.id, component);
           addComponents.push(component);
         }
@@ -449,7 +492,7 @@ export function validateAgentPlan(input: unknown): ValidationResult {
           return;
         }
         const wire: AgentWire = { ...rawWire, from: rawWire.from as string, to: rawWire.to as string } as AgentWire;
-        wires.set(`${wire.from}|${wire.to}`, wire);
+        wires.set(canonicalWireKey(wire.from, wire.to), wire);
         addWiring.push(wire);
       });
     }
@@ -522,6 +565,49 @@ export function extractTutorialResponse(text: string): ExtractedTutorialResponse
   return { plan: null, cleanText: cleanAgentText(text), errors: lastErrors, warnings: lastWarnings };
 }
 
+/**
+ * Remove trailing commas before `}` or `]` only outside JSON string literals,
+ * preserving C++ arrays, braces, and firmware source code intact.
+ */
+export function stripTrailingCommasOutsideStrings(jsonText: string): string {
+  let out = '';
+  let inString = false;
+  let escaped = false;
+
+  for (let i = 0; i < jsonText.length; i += 1) {
+    const ch = jsonText[i];
+    if (inString) {
+      out += ch;
+      if (escaped) {
+        escaped = false;
+      } else if (ch === '\\') {
+        escaped = true;
+      } else if (ch === '"') {
+        inString = false;
+      }
+      continue;
+    }
+
+    if (ch === '"') {
+      inString = true;
+      out += ch;
+      continue;
+    }
+
+    if (ch === ',') {
+      let j = i + 1;
+      while (j < jsonText.length && /\s/.test(jsonText[j])) j += 1;
+      if (j < jsonText.length && (jsonText[j] === '}' || jsonText[j] === ']')) {
+        continue;
+      }
+    }
+
+    out += ch;
+  }
+
+  return out;
+}
+
 export function extractTaggedJson(text: string, tag: string): unknown | null {
   // Strategy 1: Content-based — <tag>{JSON}</tag>
   const contentPattern = new RegExp(`<${tag}[^>]*>([\\s\\S]*?)(?:</${tag}>|$)`, 'i');
@@ -530,8 +616,12 @@ export function extractTaggedJson(text: string, tag: string): unknown | null {
     const inner = contentMatch[1].trim();
     if (inner.length > 2) {
       try {
-        return JSON.parse(inner.replace(/,\s*([}\]])/g, '$1'));
-      } catch { /* fall through to attribute strategy */ }
+        return JSON.parse(inner);
+      } catch {
+        try {
+          return JSON.parse(stripTrailingCommasOutsideStrings(inner));
+        } catch { /* fall through to attribute strategy */ }
+      }
     }
   }
 
@@ -630,4 +720,91 @@ export function extractNextSteps(text: string): AgentNextStepsBlock | null {
   }
 
   return steps.length > 0 ? { completed, steps } : null;
+}
+
+export interface AgentFunctionCallInput {
+  name: string;
+  args: Record<string, unknown>;
+}
+
+export interface ProcessedFunctionCallsResult {
+  tutorial: AgentPlan | null;
+  implementationPlan: ProjectPlan | null;
+  commands: string[];
+  navStep: number | null;
+  errors: string[];
+  warnings: string[];
+}
+
+/**
+ * Validate and convert native Gemini functionCall results into Kaktus protocol objects.
+ * Does NOT bypass user-intent or authorization checks; callers must still gate
+ * terminal execution and plan approval workflows.
+ */
+export function processFunctionCalls(functionCalls: AgentFunctionCallInput[] | undefined): ProcessedFunctionCallsResult {
+  const result: ProcessedFunctionCallsResult = {
+    tutorial: null,
+    implementationPlan: null,
+    commands: [],
+    navStep: null,
+    errors: [],
+    warnings: [],
+  };
+
+  if (!Array.isArray(functionCalls) || functionCalls.length === 0) {
+    return result;
+  }
+
+  for (const call of functionCalls) {
+    if (!call || typeof call.name !== 'string' || !isRecord(call.args)) {
+      result.errors.push('Received malformed function call payload.');
+      continue;
+    }
+
+    switch (call.name) {
+      case 'emit_tutorial': {
+        const validation = validateAgentPlan(call.args);
+        if (validation.ok && validation.value?.steps.length) {
+          result.tutorial = validation.value;
+          result.warnings.push(...validation.warnings);
+        } else {
+          result.errors.push(...(validation.errors.length ? validation.errors : ['emit_tutorial returned an empty or invalid tutorial.']));
+          result.warnings.push(...validation.warnings);
+        }
+        break;
+      }
+      case 'propose_implementation_plan': {
+        const plan = parseProjectPlan(call.args);
+        if (plan) {
+          result.implementationPlan = plan;
+        } else {
+          result.errors.push('propose_implementation_plan returned an invalid or incomplete plan (requires at least 2 valid subsystems).');
+        }
+        break;
+      }
+      case 'run_terminal_command': {
+        const command = typeof call.args.command === 'string' ? call.args.command.trim() : '';
+        if (command) {
+          result.commands.push(command);
+        } else {
+          result.errors.push('run_terminal_command requires a non-empty command string.');
+        }
+        break;
+      }
+      case 'navigate_step': {
+        const step = call.args.step;
+        if (typeof step === 'number' && Number.isInteger(step) && step >= 0) {
+          result.navStep = step;
+        } else {
+          result.errors.push('navigate_step requires a non-negative integer step.');
+        }
+        break;
+      }
+      default:
+        result.warnings.push(`Ignored unknown function call "${call.name}".`);
+        break;
+    }
+  }
+
+  return result;
 }

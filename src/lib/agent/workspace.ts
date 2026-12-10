@@ -73,6 +73,7 @@ export interface WorkspaceMemoryTab {
   mergedFrom?: string[];
   components?: Array<{ id: string; type: string }>;
   wires?: Array<{ from: string; to: string; net?: string; stepIndex?: number }>;
+  pinAssignments?: string[];
 }
 
 interface MergeableCircuitStep {
