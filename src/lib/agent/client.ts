@@ -1,5 +1,11 @@
 import type { ImageAttachment } from './image-attachments';
-import { getTokenLimit, getStoredTokensUsed, recordTokensUsed, isUserQuotaExceeded } from '@/lib/tokens';
+import { recordTokensUsed } from '@/lib/tokens';
+import {
+  createSseParser,
+  type AgentFunctionCall,
+  type AgentStreamEvent,
+} from './stream';
+import type { AgentTraceContext } from './trace';
 
 export type AgentPart = { text: string } | { inline_data: { mime_type: string; data: string } };
 
@@ -19,9 +25,27 @@ export interface AgentResponse {
   researched: boolean;
   taskId?: string;
   durationMs?: number;
+  requestedModel?: string;
+  modelUsed?: string;
+  downgraded?: boolean;
+  downgradeReason?: string;
+  functionCalls?: AgentFunctionCall[];
+  usage?: number;
+  inputTokens?: number;
+  outputTokens?: number;
+  trace?: AgentTraceContext;
 }
 
-export type AgentErrorCode = 'APP_QUOTA_EXCEEDED' | 'PROVIDER_RATE_LIMIT' | 'PROVIDER_QUOTA_EXHAUSTED' | 'PROVIDER_AUTH_ERROR' | 'API_KEY_MISSING' | 'UPSTREAM_ERROR' | 'UPSTREAM_TIMEOUT' | string;
+export type AgentErrorCode =
+  | 'APP_QUOTA_EXCEEDED'
+  | 'PROVIDER_RATE_LIMIT'
+  | 'PROVIDER_QUOTA_EXHAUSTED'
+  | 'PROVIDER_AUTH_ERROR'
+  | 'API_KEY_MISSING'
+  | 'UPSTREAM_ERROR'
+  | 'UPSTREAM_TIMEOUT'
+  | 'REQUEST_ABORTED'
+  | string;
 
 export class AgentRequestError extends Error {
   readonly code?: AgentErrorCode;
@@ -36,11 +60,15 @@ export class AgentRequestError extends Error {
 }
 
 function responseError(data: unknown, status: number): AgentRequestError {
-  const payload = data && typeof data === 'object' ? data as Record<string, unknown> : {};
+  const payload = data && typeof data === 'object' ? (data as Record<string, unknown>) : {};
   const message = typeof payload.error === 'string' ? payload.error : 'Agent request failed.';
   const code = typeof payload.code === 'string'
     ? payload.code
-    : status === 429 ? 'PROVIDER_RATE_LIMIT' : status === 504 ? 'UPSTREAM_TIMEOUT' : undefined;
+    : status === 429
+      ? 'PROVIDER_RATE_LIMIT'
+      : status === 504
+        ? 'UPSTREAM_TIMEOUT'
+        : undefined;
   return new AgentRequestError(message, code, status);
 }
 
@@ -54,60 +82,145 @@ export interface AgentRequest {
   research?: boolean;
   abortSignal?: AbortSignal;
   taskId?: string;
+  stream?: boolean;
+  useNativeFunctions?: boolean;
+  taskComplexity?: 'simple' | 'standard' | 'complex';
+  trace?: AgentTraceContext;
+  onStreamEvent?: (event: AgentStreamEvent) => void;
+  onTextDelta?: (delta: string, accumulatedText: string) => void;
 }
 
-/**
- * Smart key ordering: puts billing-enabled keys (labeled "payed" or "paid" in admin)
- * LAST so they act as a guaranteed fallback. Free keys are shuffled and tried first.
- */
-function getOrderedKeys(keys: string[]): string[] {
-  if (keys.length <= 1) return keys;
+function isTransientError(status?: number, code?: string): boolean {
+  if (status === 400 || status === 401 || status === 403 || status === 413 || status === 429) return false;
+  if (
+    code === 'APP_QUOTA_EXCEEDED'
+    || code === 'PROVIDER_RATE_LIMIT'
+    || code === 'PROVIDER_QUOTA_EXHAUSTED'
+    || code === 'PROVIDER_AUTH_ERROR'
+    || code === 'API_KEY_MISSING'
+    || code === 'REQUEST_ABORTED'
+  ) {
+    return false;
+  }
+  return status === 502 || status === 503 || status === 504 || code === 'UPSTREAM_TIMEOUT' || code === 'UPSTREAM_ERROR' || !status;
+}
 
-  const billingKeys: string[] = [];
-  let freeKeys: string[] = [];
+async function consumeSseResponse(
+  response: Response,
+  request: AgentRequest,
+  fallbackTaskId: string,
+): Promise<AgentResponse> {
+  if (!response.body) {
+    throw new AgentRequestError('Streaming response had no body.', 'UPSTREAM_ERROR', response.status);
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let accumulatedText = '';
+  const collectedFunctionCalls: AgentFunctionCall[] = [];
+  let completionResponse: AgentResponse | null = null;
+  let streamError: AgentRequestError | null = null;
+  let metaModelUsed: string | undefined;
+  let metaRequestedModel: string | undefined;
+  let metaDowngraded: boolean | undefined;
+  let metaDowngradeReason: string | undefined;
+  let metaTrace: AgentTraceContext | undefined;
+
+  const parser = createSseParser(rawData => {
+    let event: AgentStreamEvent;
+    try {
+      event = JSON.parse(rawData) as AgentStreamEvent;
+    } catch {
+      return;
+    }
+    if (!event || typeof event !== 'object' || typeof event.type !== 'string') return;
+
+    request.onStreamEvent?.(event);
+
+    switch (event.type) {
+      case 'metadata':
+        metaRequestedModel = event.requestedModel;
+        metaModelUsed = event.modelUsed;
+        metaDowngraded = event.downgraded;
+        metaDowngradeReason = event.downgradeReason;
+        metaTrace = event.trace;
+        break;
+      case 'text_delta':
+        accumulatedText += event.text;
+        request.onTextDelta?.(event.text, accumulatedText);
+        break;
+      case 'function_call':
+        collectedFunctionCalls.push({ name: event.name, args: event.args });
+        break;
+      case 'completion':
+        completionResponse = {
+          text: event.text || accumulatedText,
+          sources: Array.isArray(event.sources) ? event.sources : [],
+          searchQueries: Array.isArray(event.searchQueries) ? event.searchQueries : [],
+          researched: event.researched === true,
+          taskId: event.taskId || fallbackTaskId,
+          durationMs: event.durationMs,
+          requestedModel: event.requestedModel ?? metaRequestedModel,
+          modelUsed: event.modelUsed ?? metaModelUsed,
+          downgraded: event.downgraded ?? metaDowngraded,
+          downgradeReason: event.downgradeReason ?? metaDowngradeReason,
+          functionCalls: event.functionCalls ?? (collectedFunctionCalls.length ? collectedFunctionCalls : undefined),
+          usage: event.usage,
+          inputTokens: event.inputTokens,
+          outputTokens: event.outputTokens,
+          trace: event.trace ?? metaTrace,
+        };
+        break;
+      case 'error':
+        streamError = new AgentRequestError(event.error || 'Agent stream failed.', event.code, event.status);
+        break;
+    }
+  });
 
   try {
-    const poolRaw = localStorage.getItem('kaktus_api_pool_meta');
-    if (poolRaw) {
-      const poolMeta: Array<{ key: string; label: string }> = JSON.parse(poolRaw);
-      const billingLabels = ['payed', 'paid', 'billing', 'premium'];
-      
-      for (const k of keys) {
-        const meta = poolMeta.find(m => m.key === k);
-        if (meta && billingLabels.some(bl => meta.label.toLowerCase().includes(bl))) {
-          billingKeys.push(k);
-        } else {
-          freeKeys.push(k);
-        }
+    while (true) {
+      if (request.abortSignal?.aborted) {
+        throw new DOMException('Aborted', 'AbortError');
       }
-    } else {
-      freeKeys = [...keys];
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (value) {
+        parser.push(decoder.decode(value, { stream: true }));
+      }
+      if (streamError) throw streamError;
     }
-  } catch {
-    freeKeys = [...keys];
+    parser.flush();
+    if (streamError) throw streamError;
+  } catch (err) {
+    try {
+      await reader.cancel();
+    } catch {
+      // ignore cancel errors
+    }
+    throw err;
   }
 
-  // Shuffle free keys for load balancing
-  for (let i = freeKeys.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [freeKeys[i], freeKeys[j]] = [freeKeys[j], freeKeys[i]];
+  if (completionResponse) {
+    return completionResponse;
   }
 
-  return [...freeKeys, ...billingKeys];
-}
+  if (accumulatedText || collectedFunctionCalls.length > 0) {
+    return {
+      text: accumulatedText,
+      sources: [],
+      searchQueries: [],
+      researched: false,
+      taskId: fallbackTaskId,
+      requestedModel: metaRequestedModel,
+      modelUsed: metaModelUsed,
+      downgraded: metaDowngraded,
+      downgradeReason: metaDowngradeReason,
+      functionCalls: collectedFunctionCalls.length ? collectedFunctionCalls : undefined,
+      trace: metaTrace,
+    };
+  }
 
-function isKeyRecentlyExhausted(key: string, model: string): boolean {
-  try {
-    const errsRaw = localStorage.getItem('gemini_key_errors');
-    if (!errsRaw) return false;
-    const errs = JSON.parse(errsRaw);
-    const baseModel = model.replace('models/', '');
-    const entry = errs?.[key]?.[baseModel];
-    if (entry && entry.type === 'QUOTA_EXHAUSTED') {
-      return (Date.now() - entry.timestamp) < 60_000;
-    }
-  } catch {}
-  return false;
+  throw new AgentRequestError('Agent stream ended without a completion event.', 'UPSTREAM_ERROR', 502);
 }
 
 export async function requestAgent(request: AgentRequest): Promise<AgentResponse> {
@@ -115,27 +228,14 @@ export async function requestAgent(request: AgentRequest): Promise<AgentResponse
     ? crypto.randomUUID()
     : `task_${Date.now()}_${Math.random().toString(36).slice(2, 9)}`);
 
-  // Check token limits before making the request
-  if (typeof window !== 'undefined') {
-    const uid = localStorage.getItem('kaktus_user_uid') || localStorage.getItem('kaktus_user_email');
-    const plan = (localStorage.getItem('kaktus_user_plan') || 'free').toLowerCase();
-    const planExpiresAt = localStorage.getItem('kaktus_user_plan_expires_at');
-    const role = localStorage.getItem('kaktus_user_role') || 'USER';
-    const testQuotaMode = localStorage.getItem('kaktus_user_test_quota_mode') || 'HIGH';
-    
-    if (isUserQuotaExceeded(uid, plan, planExpiresAt, role, testQuotaMode)) {
-      const limit = getTokenLimit(plan, planExpiresAt, role, testQuotaMode);
-      const currentTotal = getStoredTokensUsed(uid);
-      window.dispatchEvent(new CustomEvent('geminiQuotaExceeded', { detail: { currentTotal, limit } }));
-      throw new AgentRequestError(`Daily Quota Reached. You have exceeded your ${limit / 1000}k tokens daily limit. Please upgrade your plan to continue.`, 'APP_QUOTA_EXCEEDED', 429);
-    }
-  }
+  const wantsStream = request.stream === true || Boolean(request.onStreamEvent) || Boolean(request.onTextDelta);
 
-  // Gather auth header if signed in
   const authHeaders: Record<string, string> = {
     'Content-Type': 'application/json',
     'x-task-id': taskId,
+    ...(wantsStream ? { Accept: 'text/event-stream' } : {}),
   };
+
   if (typeof window !== 'undefined') {
     try {
       const { auth } = await import('@/lib/firebase');
@@ -143,118 +243,71 @@ export async function requestAgent(request: AgentRequest): Promise<AgentResponse
         const idToken = await auth.currentUser.getIdToken();
         authHeaders['Authorization'] = `Bearer ${idToken}`;
       }
-    } catch {}
+    } catch {
+      // ignore auth lookup errors when unauthenticated
+    }
   }
 
-  const isTransientError = (status?: number, code?: string) => {
-    if (status === 400 || status === 401 || status === 403 || status === 413) return false;
-    if (code === 'APP_QUOTA_EXCEEDED' || code === 'PROVIDER_RATE_LIMIT' || code === 'PROVIDER_QUOTA_EXHAUSTED' || code === 'PROVIDER_AUTH_ERROR' || code === 'API_KEY_MISSING') return false;
-    return status === 502 || status === 503 || status === 504 || code === 'UPSTREAM_TIMEOUT' || code === 'UPSTREAM_ERROR' || !status;
+  const primaryKey = request.apiKeys?.find(k => typeof k === 'string' && k.trim() && k !== 'server_managed' && k !== 'default_server_key')
+    || 'default_server_key';
+
+  const payload: Record<string, unknown> = {
+    model: request.model,
+    systemPrompt: request.systemPrompt,
+    contents: request.contents,
+    maxOutputTokens: request.maxOutputTokens,
+    temperature: request.temperature,
+    research: request.research,
+    taskId,
+    apiKey: primaryKey,
+    ...(wantsStream ? { stream: true } : {}),
+    ...(request.useNativeFunctions !== undefined ? { useNativeFunctions: request.useNativeFunctions } : {}),
+    ...(request.taskComplexity ? { taskComplexity: request.taskComplexity } : {}),
+    ...(request.trace ? { trace: request.trace } : {}),
   };
 
-  const fetchAttempt = async (targetPayload: Record<string, unknown>, maxRetries = 2) => {
-    let attempt = 0;
-    while (true) {
-      if (request.abortSignal?.aborted) throw new DOMException('Aborted', 'AbortError');
-      try {
-        const response = await fetch('/api/agent', {
-          method: 'POST',
-          headers: authHeaders,
-          body: JSON.stringify(targetPayload),
-          signal: request.abortSignal,
-        });
-        const data = await response.json().catch(() => ({}));
-        if (!response.ok) {
-          const err = responseError(data, response.status);
-          if (attempt < maxRetries && isTransientError(err.status, err.code) && !request.abortSignal?.aborted) {
-            attempt++;
-            const backoffMs = Math.min(2000, 300 * Math.pow(2, attempt)) + Math.random() * 150;
-            await new Promise(r => setTimeout(r, backoffMs));
-            continue;
-          }
-          throw err;
+  const maxRetries = 2;
+  let attempt = 0;
+
+  while (true) {
+    if (request.abortSignal?.aborted) {
+      throw new DOMException('Aborted', 'AbortError');
+    }
+    try {
+      const response = await fetch('/api/agent', {
+        method: 'POST',
+        headers: authHeaders,
+        body: JSON.stringify(payload),
+        signal: request.abortSignal,
+      });
+
+      const contentType = response.headers?.get?.('content-type') || '';
+      if (response.ok && contentType.includes('text/event-stream')) {
+        const streamResult = await consumeSseResponse(response, request, taskId);
+        if (typeof window !== 'undefined') {
+          const tokensUsed = streamResult.usage || 0;
+          const uid = localStorage.getItem('kaktus_user_uid') || localStorage.getItem('kaktus_user_email');
+          recordTokensUsed(uid, primaryKey, streamResult.modelUsed || request.model, tokensUsed);
         }
-        return data;
-      } catch (err: any) {
-        if (err?.name === 'AbortError' || request.abortSignal?.aborted) {
-          throw new DOMException('Aborted', 'AbortError');
-        }
-        if (attempt < maxRetries && isTransientError(err?.status, err?.code) && !request.abortSignal?.aborted) {
+        return streamResult;
+      }
+
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const err = responseError(data, response.status);
+        if (attempt < maxRetries && isTransientError(err.status, err.code) && !request.abortSignal?.aborted) {
           attempt++;
           const backoffMs = Math.min(2000, 300 * Math.pow(2, attempt)) + Math.random() * 150;
           await new Promise(r => setTimeout(r, backoffMs));
           continue;
         }
-        throw err instanceof AgentRequestError ? err : new AgentRequestError(err?.message || 'Agent request failed.');
-      }
-    }
-  };
-
-  if (!request.apiKeys || request.apiKeys.length === 0) {
-    const payload = { ...request, taskId, apiKey: 'default_server_key' };
-    delete (payload as any).apiKeys;
-
-    const data = await fetchAttempt(payload, 2);
-
-    // Track usage for default server key
-    if (typeof window !== 'undefined') {
-      const tokensUsed = typeof data.usage === 'number' ? data.usage : (data.usage?.totalTokenCount || 0);
-      const uid = localStorage.getItem('kaktus_user_uid');
-      recordTokensUsed(uid, 'default_server_key', request.model, tokensUsed);
-    }
-
-    return {
-      text: data.text || '',
-      sources: Array.isArray(data.sources) ? data.sources : [],
-      searchQueries: Array.isArray(data.searchQueries) ? data.searchQueries : [],
-      researched: data.researched === true,
-      taskId: data.taskId || taskId,
-      durationMs: data.durationMs,
-    };
-  }
-
-  const orderedKeys = typeof window !== 'undefined' 
-    ? getOrderedKeys(request.apiKeys) 
-    : [...request.apiKeys];
-  
-  let lastError: AgentRequestError | null = null;
-  let lastQuotaError: AgentRequestError | null = null;
-  let triedCount = 0;
-
-  for (const key of orderedKeys) {
-    if (typeof window !== 'undefined' && isKeyRecentlyExhausted(key, request.model)) {
-      console.log(`[Smart Handler] Skipping recently exhausted key ...${key.slice(-4)}`);
-      continue;
-    }
-
-    triedCount++;
-
-    try {
-      const payload = { ...request, taskId, apiKey: key };
-      delete (payload as any).apiKeys;
-
-      const data = await fetchAttempt(payload, 2);
-      
-      // Clear error state on success
-      if (typeof window !== 'undefined') {
-        try {
-          const errsRaw = localStorage.getItem('gemini_key_errors') || '{}';
-          const errs = JSON.parse(errsRaw);
-          const baseModel = request.model.replace('models/', '');
-          if (errs[key]?.[baseModel]) {
-            delete errs[key][baseModel];
-            localStorage.setItem('gemini_key_errors', JSON.stringify(errs));
-          }
-        } catch {}
+        throw err;
       }
 
-      // Track usage
       if (typeof window !== 'undefined') {
+        const tokensUsed = typeof data.usage === 'number' ? data.usage : (data.usage?.totalTokenCount || 0);
         const uid = localStorage.getItem('kaktus_user_uid') || localStorage.getItem('kaktus_user_email');
-        const estimatedTokens = Math.max(350, Math.ceil((request.systemPrompt.length + JSON.stringify(request.contents).length + (data.text?.length || 0)) / 4));
-        const rawTokens = typeof data.usage === 'number' ? data.usage : (data.usage?.totalTokenCount || 0);
-        const tokensUsed = rawTokens > 0 ? rawTokens : estimatedTokens;
-        recordTokensUsed(uid, key, request.model, tokensUsed);
+        recordTokensUsed(uid, primaryKey, data.modelUsed || request.model, tokensUsed);
       }
 
       return {
@@ -264,38 +317,32 @@ export async function requestAgent(request: AgentRequest): Promise<AgentResponse
         researched: data.researched === true,
         taskId: data.taskId || taskId,
         durationMs: data.durationMs,
+        requestedModel: data.requestedModel,
+        modelUsed: data.modelUsed,
+        downgraded: data.downgraded,
+        downgradeReason: data.downgradeReason,
+        functionCalls: Array.isArray(data.functionCalls) ? data.functionCalls : undefined,
+        usage: typeof data.usage === 'number' ? data.usage : undefined,
+        inputTokens: typeof data.inputTokens === 'number' ? data.inputTokens : undefined,
+        outputTokens: typeof data.outputTokens === 'number' ? data.outputTokens : undefined,
+        trace: data.trace,
       };
-    } catch (e: unknown) {
-      const error = e instanceof AgentRequestError
-        ? e
-        : new AgentRequestError(e instanceof Error ? e.message : 'Agent request failed.');
-      if (error.code === 'APP_QUOTA_EXCEEDED') throw error;
-      if (typeof window !== 'undefined') {
-        const isProviderLimit = error.code === 'PROVIDER_RATE_LIMIT' || error.code === 'PROVIDER_QUOTA_EXHAUSTED';
-        if (isProviderLimit) {
-          lastQuotaError = error;
-          try {
-            const errsRaw = localStorage.getItem('gemini_key_errors') || '{}';
-            const errs = JSON.parse(errsRaw);
-            if (!errs[key]) errs[key] = {};
-            const baseModel = request.model.replace('models/', '');
-            errs[key][baseModel] = { type: 'QUOTA_EXHAUSTED', timestamp: Date.now() };
-            localStorage.setItem('gemini_key_errors', JSON.stringify(errs));
-          } catch {}
-        }
+    } catch (err: unknown) {
+      if ((err instanceof Error && err.name === 'AbortError') || request.abortSignal?.aborted) {
+        throw new DOMException('Aborted', 'AbortError');
       }
-      console.warn(`[Smart Handler] Key ending in ${key.slice(-4)} failed for model ${request.model}:`, error.message);
-      lastError = error;
+      const reqErr = err instanceof AgentRequestError ? err : null;
+      if (attempt < maxRetries && isTransientError(reqErr?.status, reqErr?.code) && !request.abortSignal?.aborted) {
+        attempt++;
+        const backoffMs = Math.min(2000, 300 * Math.pow(2, attempt)) + Math.random() * 150;
+        await new Promise(r => setTimeout(r, backoffMs));
+        continue;
+      }
+      throw err instanceof AgentRequestError
+        ? err
+        : new AgentRequestError(err instanceof Error ? err.message : 'Agent request failed.');
     }
   }
-
-  if (triedCount === 0) {
-    localStorage.removeItem('gemini_key_errors');
-    throw new AgentRequestError('All configured Gemini keys were recently rate-limited. Wait for the provider limit to reset, or try another model.', 'PROVIDER_RATE_LIMIT', 429);
-  }
-
-  const finalError = lastQuotaError || lastError;
-  throw finalError || new AgentRequestError('Gemini request failed. Please check the configured API key and try again.', 'UPSTREAM_ERROR');
 }
 
 export async function listAgentModels(apiKey: string): Promise<Array<{
