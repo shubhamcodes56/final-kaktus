@@ -479,27 +479,7 @@ export function CircuitCanvas({ data, currentStep: currentStepIndex, onStepChang
         setCanvasChatMessages(prev => [...prev, { role: 'assistant', text: `${cleanReply || 'No canvas update was returned.'}${reason}` }]);
       }
     } catch (e: any) {
-      const msg = e.message || '';
-      // Auto-retry once on transient errors (service unavailable, rate limit, network)
-      if (msg.includes('unavailable') || msg.includes('503') || msg.includes('429') || msg.includes('network')) {
-        setCanvasChatMessages(prev => [...prev, { role: 'assistant', text: '⏳ Service busy, retrying in 2s...' }]);
-        await new Promise(r => setTimeout(r, 2000));
-        try {
-          const retryReply = await requestAgent({
-            apiKeys: apiKeys || [], model,
-            systemPrompt: systemPrompt,
-            contents: requestContents,
-            maxOutputTokens: 32768,
-          });
-          const cleanReply = cleanAgentText(retryReply.text).trim();
-          // Remove the "retrying..." message and add the real reply
-          setCanvasChatMessages(prev => [...prev.slice(0, -1), { role: 'assistant', text: cleanReply || '✅ Done!' }]);
-          setCanvasChatLoading(false);
-          return;
-        } catch {
-          // Retry also failed
-        }
-      }
+      const msg = e?.message || 'Agent request failed.';
       setCanvasChatMessages(prev => [...prev, { role: 'assistant', text: `Error: ${msg}. Please try again.` }]);
     }
     setCanvasChatLoading(false);

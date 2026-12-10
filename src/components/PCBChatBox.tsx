@@ -4,13 +4,18 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Send, Loader2, Cpu, Layers, CircuitBoard, Zap, ArrowLeft, CheckCircle2, Circle } from 'lucide-react';
 import Link from 'next/link';
-import { requestAgent } from '@/lib/agent/client';
+import { runAgentTurn } from '@/lib/agent/runner';
+import { compactConversationContext } from '@/lib/agent/context-compaction';
+import type { AgentMessage } from '@/lib/agent/client';
 
 interface PCBMessage {
   role: 'user' | 'assistant';
   content: string;
   parsedPCB?: any;
   sources?: Array<{ title: string; uri: string }>;
+  modelUsed?: string;
+  downgraded?: boolean;
+  downgradeReason?: string;
 }
 
 interface PCBChatBoxProps {
@@ -26,7 +31,9 @@ export function PCBChatBox({ apiKey, model, onUpdatePCB, currentStep = 0, totalS
   const [messages, setMessages] = useState<PCBMessage[]>([]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [streamingText, setStreamingText] = useState('');
   const scrollRef = useRef<HTMLDivElement>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -64,25 +71,26 @@ export function PCBChatBox({ apiKey, model, onUpdatePCB, currentStep = 0, totalS
     setMessages(prev => [...prev, userMsg]);
     setInput('');
     setIsLoading(true);
+    setStreamingText('');
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
 
     try {
-      const transcript = [...messages, userMsg].slice(-8);
-      const latestPCBDesignIndex = transcript.reduce((latestIndex, message, index) =>
-        message.role === 'assistant' && message.parsedPCB ? index : latestIndex, -1);
-      const conversationHistory = transcript.map((message, index) => {
-        const text = message.role === 'assistant'
-          ? index === latestPCBDesignIndex
-            ? `${getCleanText(message.content)}\n<pcb_design>${JSON.stringify(message.parsedPCB)}</pcb_design>`
-            : getCleanText(message.content).slice(0, 900)
-          : message.content.slice(0, 1_600);
-        return {
-          role: message.role === 'user' ? 'user' : 'model',
-          parts: [{ text }],
-        };
-      });
+      const compacted = compactConversationContext(
+        [...messages, userMsg].map(m => ({
+          role: m.role,
+          text: m.role === 'assistant' ? getCleanText(m.content) : m.content,
+        })),
+        { maxRecentMessages: 8, maxTotalTokens: 4_500 },
+      );
+      const conversationHistory: AgentMessage[] = compacted.recentMessages.map(m => ({
+        role: m.role === 'user' ? 'user' : 'model',
+        parts: [{ text: m.text }],
+      }));
       while (conversationHistory[0]?.role === 'model') conversationHistory.shift();
 
-      const systemPrompt = `You are an expert PCB (Printed Circuit Board) design engineer. When a user asks you to design a PCB, output a structured JSON inside <pcb_design></pcb_design> tags.
+      const systemPrompt = `You are an expert PCB (Printed Circuit Board) design engineer. When a user asks you to design a PCB, output a structured JSON inside <pcb_design></pcb_design> tags.${compacted.earlierContext ? `\n\nEARLIER CONVERSATION CONTEXT:\n${compacted.earlierContext}` : ''}
 
 THINK LIKE A PCB ENGINEER:
 1. Choose appropriate component packages (SMD vs through-hole)
@@ -127,24 +135,46 @@ CONVERSATIONAL RULES:
 - "add a component" → output <pcb_design> with action:"UPDATE_CURRENT"
 - Explain copper weight, trace width calculations, thermal relief etc. when relevant`;
 
-      const response = await requestAgent({
-        apiKeys: [apiKey], model, systemPrompt,
-        contents: conversationHistory as Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }>,
-        temperature: 0.3, maxOutputTokens: 16384, research: true,
+      const { response } = await runAgentTurn({
+        surface: 'pcb',
+        apiKeys: [apiKey],
+        model,
+        systemPrompt,
+        contents: conversationHistory,
+        temperature: 0.3,
+        maxOutputTokens: 16384,
+        research: true,
+        stream: true,
+        taskComplexity: 'complex',
+        abortSignal: controller.signal,
+        onTextDelta: (_delta, accumulated) => {
+          setStreamingText(getCleanText(accumulated));
+        },
       });
       const text = response.text || 'No response';
       const pcbData = parsePCBData(text);
-      const assistantMsg: PCBMessage = { role: 'assistant', content: text, parsedPCB: pcbData, sources: response.sources };
+      const assistantMsg: PCBMessage = {
+        role: 'assistant',
+        content: text,
+        parsedPCB: pcbData,
+        sources: response.sources,
+        modelUsed: response.modelUsed,
+        downgraded: response.downgraded,
+        downgradeReason: response.downgradeReason,
+      };
       setMessages(prev => [...prev, assistantMsg]);
 
       if (pcbData) {
         onUpdatePCB(pcbData);
       }
     } catch (err: any) {
-      const errMsg: PCBMessage = { role: 'assistant', content: `Error: ${err.message}` };
-      setMessages(prev => [...prev, errMsg]);
+      if (err?.name !== 'AbortError') {
+        const errMsg: PCBMessage = { role: 'assistant', content: `Error: ${err.message}` };
+        setMessages(prev => [...prev, errMsg]);
+      }
     }
 
+    setStreamingText('');
     setIsLoading(false);
   }, [input, isLoading, apiKey, model, messages, onUpdatePCB]);
 
@@ -202,6 +232,11 @@ CONVERSATIONAL RULES:
                 ? 'bg-[#2a2a2a] text-emerald-200 border border-emerald-700/30'
                 : 'bg-[#1a1a1a] text-gray-300 border border-gray-800/50'
             }`}>
+              {msg.downgraded && (
+                <div className="mb-1.5 px-2 py-1 rounded bg-amber-950/50 border border-amber-700/40 text-[10px] text-amber-300">
+                  Fallback model used: {msg.modelUsed}{msg.downgradeReason ? ` — ${msg.downgradeReason}` : ''}
+                </div>
+              )}
               {getCleanText(msg.content) && (
                 <p className="whitespace-pre-wrap">{getCleanText(msg.content)}</p>
               )}
@@ -224,9 +259,16 @@ CONVERSATIONAL RULES:
         ))}
 
         {isLoading && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex gap-2 items-center text-gray-200 text-xs">
-            <Loader2 size={14} className="animate-spin" />
-            Designing PCB layout...
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-1.5">
+            {streamingText && (
+              <div className="max-w-[90%] rounded-xl px-3 py-2 text-xs leading-relaxed bg-[#1a1a1a] text-gray-300 border border-gray-800/50">
+                <p className="whitespace-pre-wrap">{streamingText}</p>
+              </div>
+            )}
+            <div className="flex gap-2 items-center text-gray-200 text-xs">
+              <Loader2 size={14} className="animate-spin" />
+              Designing PCB layout...
+            </div>
           </motion.div>
         )}
       </div>

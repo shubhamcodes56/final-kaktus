@@ -3,20 +3,29 @@
 import { useState, useRef, useEffect, useCallback, type ChangeEvent } from 'react';
 import { Send, Loader2, Terminal, Cpu, Zap, ChevronDown, ChevronUp, CheckCircle2, AlertTriangle, Cable, Code, Search, ArrowRight, Layers, GitMerge, Plus, Mic, ExternalLink, Play, BookOpen, Wrench, Trash2, History , Copy, Undo2, X, FileDown, Printer, Download, CircleDot } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { requestAgent, toGeminiImagePart, AgentRequestError, type AgentErrorCode, type AgentMessage } from '@/lib/agent/client';
+import { toGeminiImagePart, AgentRequestError, type AgentErrorCode, type AgentMessage } from '@/lib/agent/client';
+import { runAgentTurn, attemptPinConflictRepair, buildFirmwareRepairPrompt } from '@/lib/agent/runner';
+import { recordEvaluationEvent } from '@/lib/agent/trace';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import { buildHardwareStudioSystemPrompt } from '@/lib/agent/system-prompt';
-import { extractTutorialResponse, extractOptions, extractNextSteps, extractProjectPlanResponse, recoverPersistedProjectPlans } from '@/lib/agent/protocol';
+import { cleanAgentText, extractTutorialResponse, extractOptions, extractNextSteps, extractProjectPlanResponse, recoverPersistedProjectPlans } from '@/lib/agent/protocol';
 import type { AgentOptionsBlock, AgentNextStepsBlock, AgentPlan, PlanBuildAction, ProjectPlan, ResearchSource } from '@/lib/agent/protocol';
 import { findSignalPinReuseConflicts, isCanvasMutationRequest, routeExplicitStepEdit, routePlanPhase } from '@/lib/agent/workspace';
 import { chatSessionKey, normalizeSessionTitle, type ChatSessionSummary } from '@/lib/session-store';
 import { imageAttachmentDataUrl, isImageAttachment, MAX_IMAGE_ATTACHMENTS, prepareImageAttachments, type ImageAttachment } from '@/lib/agent/image-attachments';
 import { useAuth } from '@/components/AuthProvider';
 import { diffArduinoSource, extractRepairedArduinoSource, inferArduinoBoard, MAX_FIRMWARE_REPAIR_ATTEMPTS, normalizeArduinoSource, runFirmwareRepairLoop, type FirmwareCompileResult, type FirmwareDiffLine } from '@/lib/agent/firmware-validation';
-import { compactConversationContext, messageReferencesPriorImage } from '@/lib/agent/context-compaction';
+import {
+  buildPinnedProjectStateLedger,
+  buildTerminalFollowupContext,
+  compactConversationContext,
+  formatProjectStateLedger,
+  messageReferencesPriorImage,
+  type TerminalFollowupRound,
+} from '@/lib/agent/context-compaction';
 import { hardwareFetch } from '@/lib/hardware-api';
 import type { TerminalCommandResult } from '@/components/Terminal';
 
@@ -91,6 +100,9 @@ interface Message {
   canvasWarning?: string;
   imageAttachments?: ImageAttachment[];
   firmwareBuilds?: FirmwareBuildReport[];
+  modelUsed?: string;
+  downgraded?: boolean;
+  downgradeReason?: string;
 }
 
 interface FirmwareBuildReport {
@@ -308,6 +320,12 @@ async function validateGeneratedFirmware({
   model,
   signal,
   componentTypes,
+  components,
+  wires,
+  originalRequest,
+  projectStateSummary,
+  sessionId,
+  parentTaskId,
   onProgress,
 }: {
   plan: AgentPlan;
@@ -315,6 +333,12 @@ async function validateGeneratedFirmware({
   model: string;
   signal: AbortSignal;
   componentTypes: string[];
+  components?: Array<{ id: string; type: string; value?: string; label?: string }>;
+  wires?: Array<{ from: string; to: string; color?: string; net?: string }>;
+  originalRequest?: string;
+  projectStateSummary?: string;
+  sessionId?: string;
+  parentTaskId?: string;
   onProgress: (message: string) => void;
 }): Promise<{ reports: FirmwareBuildReport[] }> {
   const codeSteps = plan.steps
@@ -420,17 +444,34 @@ async function validateGeneratedFirmware({
         compile,
         maxAttempts: MAX_FIRMWARE_REPAIR_ATTEMPTS,
         onRepairAttempt: attempt => onProgress(`Compiler found an issue; asking ${model} for repair ${attempt} of ${MAX_FIRMWARE_REPAIR_ATTEMPTS}...`),
-        repair: async (currentSource, diagnostics) => {
+        repair: async (currentSource, diagnostics, attempt) => {
           onProgress(`Preparing repair for ${step.phase || `code step ${index + 1}`}...`);
-          const repair = await requestAgent({
+          const repairPrompt = buildFirmwareRepairPrompt({
+            boardName: selectedBoard!.name,
+            fqbn: selectedBoard!.fqbn,
+            stepInstruction: step.instruction,
+            originalRequest,
+            components,
+            wires,
+            projectStateSummary,
+            diagnostics,
+            currentSource,
+          });
+          const { response: repair } = await runAgentTurn({
+            surface: 'circuit',
             apiKeys,
             model,
-            systemPrompt: 'You are an expert Arduino and embedded C++ compiler repair engineer. Return only a complete corrected sketch in one fenced cpp code block. Fix the reported compiler errors while preserving the intended behavior, wiring, pins, and hardware assumptions. Do not claim it is verified; the compiler will test it again.',
-            contents: [{ role: 'user', parts: [{ text: `Target board: ${selectedBoard.name} (${selectedBoard.fqbn})\nUser task: ${step.instruction}\n\nCompiler diagnostics:\n${diagnostics}\n\nCurrent complete sketch:\n\n\`\`\`cpp\n${currentSource}\n\`\`\`` }] }],
+            systemPrompt: 'You are an expert Arduino and embedded C++ compiler repair engineer. Return only a complete corrected sketch in one fenced cpp code block. Fix the reported compiler errors while preserving the intended behavior, actual circuit wiring, and assigned pins. Never invent a new pin merely to make code compile. Do not claim physical testing or verification succeeded; the compiler will test it again.',
+            contents: [{ role: 'user', parts: [{ text: repairPrompt }] }],
             temperature: 0.1,
             maxOutputTokens: 16_384,
             research: false,
+            taskComplexity: 'complex',
             abortSignal: signal,
+            sessionId,
+            parentTaskId,
+            stage: 'firmware_repair',
+            repairAttempt: attempt,
           });
           const repairedSource = extractRepairedArduinoSource(repair.text);
           onProgress(`Recompiling repaired code for ${selectedBoard.name}...`);
@@ -450,6 +491,13 @@ async function validateGeneratedFirmware({
     repairAttempts = repairLoop.repairAttempts;
     const result = repairLoop.result;
     step.code = source;
+
+    if (!result.infrastructureFailure) {
+      recordEvaluationEvent({ kind: 'firmware_compile', firstPassOk: result.ok && repairAttempts === 0 });
+      if (repairAttempts > 0) {
+        recordEvaluationEvent({ kind: 'firmware_repair', converged: result.ok });
+      }
+    }
 
     if (!result.ok) {
       reports.push({
@@ -1064,6 +1112,7 @@ export function ChatBox({ apiKeys, model, availableModels = [], onModelChange, o
     workflowOverride?: WorkflowOverride;
   } | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [streamingText, setStreamingText] = useState('');
   const [processingActivity, setProcessingActivity] = useState('Preparing your request and active workspace...');
   const [processingActivities, setProcessingActivities] = useState<WorkAction[]>([]);
   const [processingStartedAt, setProcessingStartedAt] = useState<number>();
@@ -1199,6 +1248,7 @@ export function ChatBox({ apiKeys, model, availableModels = [], onModelChange, o
       setProcessingActivity(text);
     };
     setProcessingActivities([]);
+    setStreamingText('');
     setProcessingActivity('Preparing your request and active workspace...');
     setProcessingStartedAt(startTime);
     setIsProcessing(true);
@@ -1215,6 +1265,17 @@ export function ChatBox({ apiKeys, model, availableModels = [], onModelChange, o
         text: message.role === 'assistant' ? (message.cleanText || message.content) : message.content,
       })));
 
+      const pinnedLedger = buildPinnedProjectStateLedger({
+        projectName: circuitData?.project_name,
+        activeTabName: activeWorkspaceTabName,
+        components: currentComponents,
+        wires: currentWires,
+        allTabs,
+        plan: workflowOverride?.plan,
+        completedPhaseIndices: workflowOverride?.completedPhaseIndices,
+      });
+      const pinnedLedgerSummary = formatProjectStateLedger(pinnedLedger);
+
       const systemPrompt = buildHardwareStudioSystemPrompt({
         surface: 'circuit',
         userRequest: userMsg,
@@ -1224,10 +1285,12 @@ export function ChatBox({ apiKeys, model, availableModels = [], onModelChange, o
         components: currentComponents,
         wires: currentWires,
         allTabs,
-        currentState: projectMemory || compactedChat.earlierContext ? {
+        useNativeFunctions: true,
+        currentState: {
+          pinnedProjectLedger: pinnedLedgerSummary,
           ...(projectMemory ? { perChatProjectMemory: projectMemory } : {}),
           ...(compactedChat.earlierContext ? { earlierConversationContext: compactedChat.earlierContext } : {}),
-        } : undefined,
+        },
         workflow: workflowOverride ? { stage: 'implementation', plan: workflowOverride.plan, phaseIndex: workflowOverride.phaseIndex, completedPhaseIndices: workflowOverride.completedPhaseIndices, startApproach: workflowOverride.startApproach } : undefined,
       });
 
@@ -1263,7 +1326,11 @@ export function ChatBox({ apiKeys, model, availableModels = [], onModelChange, o
         }
       }
 
-      let agentReply = await requestAgent({
+      const taskComplexity = Boolean(workflowOverride) || isCanvasMutationRequest(userMsg) || useGroundedResearch
+        ? 'complex'
+        : 'standard';
+      const primaryTurn = await runAgentTurn({
+        surface: 'circuit',
         apiKeys,
         model: requestModel,
         systemPrompt,
@@ -1271,23 +1338,51 @@ export function ChatBox({ apiKeys, model, availableModels = [], onModelChange, o
         temperature: 0.2,
         maxOutputTokens,
         research: useGroundedResearch,
+        stream: true,
+        useNativeFunctions: true,
+        taskComplexity,
         abortSignal: abortControllerRef.current.signal,
+        sessionId,
+        stage: 'request',
+        onTextDelta: (_delta, accumulated) => {
+          setStreamingText(cleanAgentText(accumulated));
+        },
       });
+      let agentReply = primaryTurn.response;
+      let structuredCalls = primaryTurn.structured;
+      const rootTurnId = primaryTurn.trace.turnId;
+      const rootTaskId = agentReply.taskId;
+
+      if (agentReply.downgraded) {
+        recordProgress(
+          `Model fallback: requested ${agentReply.requestedModel || requestModel}, used ${agentReply.modelUsed}.${agentReply.downgradeReason ? ` ${agentReply.downgradeReason}` : ''}`,
+          'explore',
+        );
+      }
       recordProgress('Received a response from the selected model.');
       setProcessingActivity('Reviewing the response and its structured project output...');
       if (agentReply.sources.length > 0) {
         recordProgress(`Reviewed ${agentReply.sources.length} source link${agentReply.sources.length === 1 ? '' : 's'} returned with the response.`, 'explore');
       }
       let replyText = agentReply.text;
-      let tutorialResponse = extractTutorialResponse(replyText);
-      let extractedPlanResponse = extractProjectPlanResponse(replyText);
+      let tutorialResponse = structuredCalls.tutorial
+        ? { plan: structuredCalls.tutorial, cleanText: cleanAgentText(replyText), errors: [], warnings: structuredCalls.warnings }
+        : extractTutorialResponse(replyText);
+      let extractedPlanResponse = structuredCalls.implementationPlan
+        ? { plan: structuredCalls.implementationPlan, cleanText: cleanAgentText(replyText) }
+        : extractProjectPlanResponse(replyText);
       const isCanvasBuildRequest = Boolean(workflowOverride) || isCanvasMutationRequest(userMsg);
+
+      if (isCanvasBuildRequest) {
+        recordEvaluationEvent({ kind: 'tutorial_check', firstPassValid: Boolean(tutorialResponse.plan) });
+      }
 
       if (isCanvasBuildRequest && !tutorialResponse.plan && (workflowOverride || !extractedPlanResponse.plan)) {
         try {
           recordProgress('Checking the answer against the canvas format.', 'explore');
           setProcessingActivity('Preparing a canvas-format repair...');
-          const repairReply = await requestAgent({
+          const repairTurn = await runAgentTurn({
+            surface: 'circuit',
             apiKeys,
             model: requestModel,
             systemPrompt: `You are a circuit design assistant. Your ONLY job right now is to convert the previous text-only answer into a valid <tutorial> JSON payload. Output ONLY the <tutorial> tag with JSON inside. No extra prose.
@@ -1328,9 +1423,19 @@ RULES:
             temperature: 0.1,
             maxOutputTokens: Math.min(maxOutputTokens, 16_384),
             research: false,
+            useNativeFunctions: true,
+            taskComplexity: 'complex',
             abortSignal: abortControllerRef.current.signal,
+            sessionId,
+            turnId: rootTurnId,
+            parentTaskId: rootTaskId,
+            stage: 'format_repair',
+            repairAttempt: 1,
           });
-          const repairedTutorial = extractTutorialResponse(repairReply.text);
+          const repairReply = repairTurn.response;
+          const repairedTutorial = repairTurn.structured.tutorial
+            ? { plan: repairTurn.structured.tutorial, cleanText: cleanAgentText(repairReply.text), errors: [], warnings: repairTurn.structured.warnings }
+            : extractTutorialResponse(repairReply.text);
           if (repairedTutorial.plan) {
             const originalSources = agentReply.sources;
             agentReply = {
@@ -1338,6 +1443,7 @@ RULES:
               sources: originalSources.length ? originalSources : repairReply.sources,
               researched: agentReply.researched || repairReply.researched,
             };
+            structuredCalls = repairTurn.structured;
             replyText = repairReply.text;
             tutorialResponse = repairedTutorial;
             extractedPlanResponse = extractProjectPlanResponse(replyText);
@@ -1364,7 +1470,8 @@ RULES:
         setProcessingActivity(`Completing all deliverables for ${workflowPhase.name} in its module...`);
         recordProgress(`The first draft only covered one step; asking the model to finish the full ${workflowPhase.name} module before applying it.`, 'explore');
         try {
-          const completionReply = await requestAgent({
+          const completionTurn = await runAgentTurn({
+            surface: 'circuit',
             apiKeys,
             model: requestModel,
             systemPrompt,
@@ -1376,9 +1483,19 @@ RULES:
             temperature: 0.15,
             maxOutputTokens: Math.min(maxOutputTokens, 16_384),
             research: false,
+            useNativeFunctions: true,
+            taskComplexity: 'complex',
             abortSignal: abortControllerRef.current.signal,
+            sessionId,
+            turnId: rootTurnId,
+            parentTaskId: rootTaskId,
+            stage: 'module_completion',
+            repairAttempt: 1,
           });
-          const completedTutorial = extractTutorialResponse(completionReply.text);
+          const completionReply = completionTurn.response;
+          const completedTutorial = completionTurn.structured.tutorial
+            ? { plan: completionTurn.structured.tutorial, cleanText: cleanAgentText(completionReply.text), errors: [], warnings: completionTurn.structured.warnings }
+            : extractTutorialResponse(completionReply.text);
           const completedHasRequiredCode = !phaseRequiresFirmwareCode
             || Boolean(completedTutorial.plan?.steps.some(step => typeof step.code === 'string' && step.code.trim()));
           if (completedTutorial.plan && completedTutorial.plan.steps.length >= 2 && completedHasRequiredCode) {
@@ -1427,7 +1544,10 @@ RULES:
       }
 
       
-      // Parse Navigation
+      // Parse Navigation (native function call or legacy <nav> tag)
+      if (structuredCalls.navStep !== null && onStepChange) {
+        onStepChange(structuredCalls.navStep);
+      }
       const navRegex = /<nav\s+step="(\d+)"\s*\/?>/gi;
       let navMatch;
       while ((navMatch = navRegex.exec(replyText)) !== null) {
@@ -1439,7 +1559,7 @@ RULES:
       }
       if (workActions.length) progressLog.push(...workActions);
 
-      // 2. Parse Commands
+      // 2. Parse Commands (preserving explicit-intent & authorization checks for both XML and native function calls)
       const commands = executedCommands;
       const hasHardwareScope = isCanvasBuildRequest && /\b(?:circuit|wiring|breadboard|arduino|esp32|microcontroller|servo|robot|sensor|motor|firmware|sketch)\b/i.test(userMsg);
       const canRunTerminalCommands = isExplicitTerminalTask(userMsg)
@@ -1447,15 +1567,19 @@ RULES:
         && !proposedPlan
         && !workflowOverride;
       let terminalReply = replyText;
+      let terminalStructuredCommands = structuredCalls.commands;
+      const terminalRounds: TerminalFollowupRound[] = [];
       let terminalCommandCount = 0;
       if (canRunTerminalCommands) {
         for (let round = 0; round < 3; round += 1) {
-          const roundCommands = extractTerminalCommands(terminalReply);
+          const textCommands = extractTerminalCommands(terminalReply);
+          const roundCommands = Array.from(new Set([...terminalStructuredCommands, ...textCommands]));
           if (!roundCommands.length) break;
           const availableSlots = 4 - terminalCommandCount;
           if (availableSlots <= 0) break;
 
           for (const cmd of roundCommands.slice(0, availableSlots)) {
+            if (commands.includes(cmd) && round > 0) continue;
             commands.push(cmd);
             terminalCommandCount += 1;
             recordProgress(`Running ${cmd.length > 72 ? `${cmd.slice(0, 69)}...` : cmd} in the local terminal...`);
@@ -1469,34 +1593,56 @@ RULES:
               };
             }
             executedCommandResults.push(result);
+            terminalRounds.push({
+              command: cmd,
+              exitCode: result.exitCode,
+              output: result.output || '',
+              assistantSummary: cleanAgentText(terminalReply).slice(0, 280),
+            });
             recordProgress(`Terminal command finished with exit code ${result.exitCode}.`);
           }
 
           setProcessingActivity('Reviewing terminal output and deciding whether a focused repair is needed...');
-          const terminalReport = commands.map((command, index) => {
-            const result = executedCommandResults[index];
-            const output = result.output.slice(-3500) || '(no output)';
-            return `Command ${index + 1}: ${command}\nExit code: ${result.exitCode}\nOutput:\n${output}`;
-          }).join('\n\n');
-          const terminalFollowup = await requestAgent({
+          const followupContext = buildTerminalFollowupContext({
+            originalTask: userMsg,
+            rounds: terminalRounds,
+            latestAssistantReply: terminalReply,
+          });
+          const followupTurn = await runAgentTurn({
+            surface: 'circuit',
             apiKeys,
             model: requestModel,
             systemPrompt,
             contents: [
-              { role: 'user', parts: [{ text: userMsg }] },
-              { role: 'model', parts: [{ text: terminalReply.slice(0, 16_000) }] },
-              { role: 'user', parts: [{ text: `Local terminal results for the requested task:\n${terminalReport}\n\nInspect the output and exit codes. Do not repeat completed commands unless needed. If another focused command is required to fix or verify the app/repository, emit it in <cmd> tags. Otherwise give a concise result with accurate pass/fail status. Never claim success without a successful exit code.` }] },
+              ...compactedChat.recentMessages.slice(-4).map(m => ({
+                role: (m.role === 'user' ? 'user' : 'model') as 'user' | 'model',
+                parts: [{ text: m.text }],
+              })),
+              { role: 'user', parts: [{ text: `${followupContext}\n\nInspect the output and exit codes. Do not repeat completed commands unless genuinely required. If another focused command is required to fix or verify the app/repository, call run_terminal_command or emit it in <cmd> tags. Otherwise give a concise result with accurate pass/fail status. Never claim success without a successful exit code.` }] },
             ],
             temperature: 0.15,
             maxOutputTokens: Math.min(maxOutputTokens, 2048),
             research: false,
+            useNativeFunctions: true,
+            taskComplexity: 'standard',
             abortSignal: abortControllerRef.current.signal,
+            sessionId,
+            turnId: rootTurnId,
+            parentTaskId: rootTaskId,
+            stage: 'terminal_followup',
+            repairAttempt: round + 1,
           });
+          const terminalFollowup = followupTurn.response;
+          terminalStructuredCommands = followupTurn.structured.commands;
           agentReply = { ...terminalFollowup, sources: agentReply.sources };
           replyText = terminalFollowup.text;
           terminalReply = replyText;
-          tutorialResponse = extractTutorialResponse(replyText);
-          extractedPlanResponse = extractProjectPlanResponse(replyText);
+          tutorialResponse = followupTurn.structured.tutorial
+            ? { plan: followupTurn.structured.tutorial, cleanText: cleanAgentText(replyText), errors: [], warnings: followupTurn.structured.warnings }
+            : extractTutorialResponse(replyText);
+          extractedPlanResponse = followupTurn.structured.implementationPlan
+            ? { plan: followupTurn.structured.implementationPlan, cleanText: cleanAgentText(replyText) }
+            : extractProjectPlanResponse(replyText);
 
           const terminalUnavailable = executedCommandResults.some(result => /local terminal (?:is disconnected|service|connection)|terminal connection closed|terminal could not open/i.test(result.output));
           if (terminalUnavailable) {
@@ -1506,7 +1652,7 @@ RULES:
             break;
           }
 
-          if (round === 2 && extractTerminalCommands(terminalReply).length) {
+          if (round === 2 && (extractTerminalCommands(terminalReply).length || terminalStructuredCommands.length)) {
             replyText = terminalReply.replace(/<cmd(?:\s[^>]*)?>[\s\S]*?<\/cmd>/gi, '').trim();
             replyText += '\n\nI stopped the automatic terminal loop after three run-and-review rounds. The latest command output is shown above; any remaining work still needs review.';
             terminalReply = replyText;
@@ -1529,7 +1675,7 @@ RULES:
       } | undefined;
       if (!moduleCompletionMessage && tutorialResponse.plan && onUpdateCircuit && (!proposedPlan || workflowOverride)) {
         const phaseName = workflowOverride?.plan.subsystems[workflowOverride.phaseIndex]?.name;
-        const parsed = workflowOverride && phaseName
+        let parsed = workflowOverride && phaseName
           ? routePlanPhase(tutorialResponse.plan, phaseName, allTabs?.map(tab => tab.name) || [])
           : routeExplicitStepEdit(
             tutorialResponse.plan,
@@ -1540,10 +1686,50 @@ RULES:
 
         const activeTabName = allTabs?.find(tab => tab.isActive)?.name;
         const pinLedger = parsed.action === 'NEW_PROJECT' ? [] : allTabs || [];
-        const pinConflicts = findSignalPinReuseConflicts(pinLedger, parsed.steps, parsed.target_tab || activeTabName || '');
+        let pinConflicts = findSignalPinReuseConflicts(pinLedger, parsed.steps, parsed.target_tab || activeTabName || '');
+        recordEvaluationEvent({ kind: 'pin_check', hadConflict: pinConflicts.length > 0 });
+
+        if (pinConflicts.length) {
+          recordProgress(`Detected pin conflict (${pinConflicts[0]}); running 1 bounded repair turn...`, 'explore');
+          setProcessingActivity('Resolving signal pin conflict automatically...');
+          try {
+            const repairOutcome = await attemptPinConflictRepair({
+              apiKeys,
+              model: requestModel,
+              systemPrompt,
+              pinConflicts,
+              pinLedger,
+              failedPlan: parsed,
+              activeTabName: activeTabName || '',
+              targetTabName: parsed.target_tab || activeTabName || '',
+              originalRequest: userMsg,
+              sessionId,
+              turnId: rootTurnId,
+              parentTaskId: rootTaskId,
+              abortSignal: abortControllerRef.current.signal,
+            });
+            if (repairOutcome.repairedPlan) {
+              parsed = workflowOverride && phaseName
+                ? routePlanPhase(repairOutcome.repairedPlan, phaseName, allTabs?.map(tab => tab.name) || [])
+                : routeExplicitStepEdit(
+                  repairOutcome.repairedPlan,
+                  userMsg,
+                  activeTabName || '',
+                  (currentStep || 0) + 1,
+                );
+              pinConflicts = [];
+              recordProgress('Automatically resolved signal pin conflict and revalidated circuit.', 'edit');
+            } else {
+              pinConflicts = repairOutcome.remainingConflicts;
+            }
+          } catch (pinRepairErr) {
+            console.warn('Pin conflict repair failed:', pinRepairErr);
+          }
+        }
+
         if (pinConflicts.length) {
           pinAllocationMessage = `I held this circuit update because it reuses a signal pin that is already assigned: ${pinConflicts.join('; ')}. The current circuit is unchanged. Ask for a free pin or an explicitly shared bus.`;
-          recordProgress('Held the circuit update because a signal pin is already assigned elsewhere in this chat workspace.', 'explore');
+          recordProgress('Held the circuit update because a signal pin conflict could not be resolved.', 'explore');
         }
 
         if (!pinAllocationMessage) {
@@ -1662,17 +1848,34 @@ RULES:
         phaseStartApproach: workflowOverride?.startApproach,
         canvasWarning,
         firmwareBuilds,
+        modelUsed: agentReply.modelUsed,
+        downgraded: agentReply.downgraded,
+        downgradeReason: agentReply.downgradeReason,
       }]);
 
       if (deferredFirmwareValidation) {
         const validationJob = deferredFirmwareValidation;
         const validationController = new AbortController();
+        const combinedComponents = [
+          ...currentComponents,
+          ...validationJob.plan.steps.flatMap(step => step.add_components || []),
+        ];
+        const combinedWires = [
+          ...currentWires,
+          ...validationJob.plan.steps.flatMap(step => step.add_wiring || []),
+        ];
         void validateGeneratedFirmware({
           plan: validationJob.plan,
           apiKeys,
           model: requestModel,
           signal: validationController.signal,
           componentTypes: validationJob.componentTypes,
+          components: combinedComponents,
+          wires: combinedWires,
+          originalRequest: userMsg,
+          projectStateSummary: pinnedLedgerSummary,
+          sessionId,
+          parentTaskId: rootTaskId,
           onProgress: () => undefined,
         }).then(({ reports }) => {
           validationJob.plan.steps.forEach((step, index) => {
@@ -1744,6 +1947,7 @@ RULES:
         sessionStorage.removeItem(`kaktus_active_task_${sessionId}`);
       } catch { /* ignore */ }
       if (isMountedRef.current) {
+        setStreamingText('');
         setIsProcessing(false);
       }
     }
@@ -1999,6 +2203,11 @@ RULES:
             )}
 
             <div className={`max-w-[90%] ${msg.role === 'user' ? 'bg-[#2a2a2a] text-white rounded-2xl rounded-tr-sm px-4 py-2 shadow-md' : 'text-gray-300'}`}>
+              {msg.role === 'assistant' && msg.downgraded && (
+                <div className="mb-2 px-2.5 py-1.5 rounded-lg bg-amber-950/50 border border-amber-700/40 text-[11px] text-amber-300">
+                  Fallback model used: <span className="font-mono">{msg.modelUsed}</span>{msg.downgradeReason ? ` — ${msg.downgradeReason}` : ''}
+                </div>
+              )}
               {msg.imageAttachments?.map(image => (
                 <figure key={image.id} className="mb-2 last:mb-0">
                   <img src={imageAttachmentDataUrl(image)} alt={image.name} title={image.name} className="max-h-56 max-w-full rounded-md border border-gray-700/70 object-contain" />
@@ -2241,12 +2450,19 @@ RULES:
           })}
         
           {isProcessing && (
-            <WorkAccordion
-              actions={processingActivities}
-              active
-              currentActivity={processingActivity}
-              startedAt={processingStartedAt}
-            />
+            <div className="space-y-2">
+              <WorkAccordion
+                actions={processingActivities}
+                active
+                currentActivity={processingActivity}
+                startedAt={processingStartedAt}
+              />
+              {streamingText && (
+                <div className="max-w-[90%] text-gray-300 text-xs leading-relaxed whitespace-pre-wrap opacity-90">
+                  {streamingText}
+                </div>
+              )}
+            </div>
           )}
           <div ref={messagesEndRef} />
         </div>
