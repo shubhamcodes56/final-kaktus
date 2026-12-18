@@ -181,7 +181,7 @@ export const Terminal = forwardRef<TerminalRef, TerminalProps>(({ onStatusChange
     const isLocalHost = hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]' || hostname === '::1';
     const isRemoteSecurePage = !isLocalHost && window.isSecureContext;
     if (!isLocalHost && !isRemoteSecurePage) {
-      const reason = 'Open the secure Openwell site or http://localhost:3000 to connect to this computer’s terminal.';
+      const reason = 'Open the secure Kaktus site or http://localhost:3000 to connect to this computer’s terminal.';
       availabilityRef.current = 'unavailable';
       statusCallbackRef.current?.('unavailable');
       term.write(`\r\n${reason}\r\n`);

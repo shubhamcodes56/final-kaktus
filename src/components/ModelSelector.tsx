@@ -145,7 +145,7 @@ export function ModelSelector({ apiKey, selectedModel, onModelChange, onAvailabl
       <button 
         onClick={() => setIsOpen(!isOpen)}
         disabled={loading && models.length === 0}
-        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full hover:bg-[var(--ide-raised)] transition-colors text-xs text-gray-400 hover:text-gray-200 disabled:opacity-50"
+        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full hover:bg-[#1a1a1a] transition-colors text-xs text-gray-400 hover:text-gray-200 disabled:opacity-50"
       >
         <span className="font-semibold text-gray-300">
           {getCleanLabel(activeModel)}
@@ -154,7 +154,7 @@ export function ModelSelector({ apiKey, selectedModel, onModelChange, onAvailabl
       </button>
 
       {isOpen && models.length > 0 && (
-        <div className="absolute bottom-full left-0 mb-2 w-72 bg-[var(--ide-panel)] border border-zinc-800 rounded-xl shadow-2xl overflow-hidden z-50">
+        <div className="absolute bottom-full left-0 mb-2 w-72 bg-[#141417] border border-zinc-800 rounded-xl shadow-2xl overflow-hidden z-50">
           <div className="px-3 py-2 text-[11px] font-semibold text-zinc-500 uppercase tracking-wider border-b border-zinc-800 flex items-center justify-between">
             <span>Model</span>
             <span className="text-[10px] text-zinc-400 uppercase font-mono">{plan || 'FREE'} PLAN</span>

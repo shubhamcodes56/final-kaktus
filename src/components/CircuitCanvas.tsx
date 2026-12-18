@@ -222,10 +222,10 @@ function BreadboardGraphic({
 function CodePreviewModal({ code, language, onClose }: { code: string; language: string; onClose: () => void }) {
   return (
     <div data-canvas-overlay="true" onWheel={event => event.stopPropagation()} className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 md:p-12">
-      <div className="bg-[var(--ide-bg)] border border-neutral-800 w-full h-full max-w-6xl max-h-full rounded-xl shadow-2xl flex flex-col overflow-hidden" style={{ overscrollBehavior: 'contain' }}>
-        <div className="h-10 bg-[var(--ide-panel)] border-b border-neutral-800 flex items-center justify-between px-4 shrink-0">
+      <div className="bg-[#090909] border border-neutral-800 w-full h-full max-w-6xl max-h-full rounded-xl shadow-2xl flex flex-col overflow-hidden" style={{ overscrollBehavior: 'contain' }}>
+        <div className="h-10 bg-[#141414] border-b border-neutral-800 flex items-center justify-between px-4 shrink-0">
           <div className="flex items-center gap-2">
-            <span className="text-gray-200 text-[11px] font-mono tracking-wider uppercase">{language === 'cpp' ? 'main.cpp' : 'code.ino'}</span>
+            <span className="text-[#cccccc] text-[11px] font-mono tracking-wider uppercase">{language === 'cpp' ? 'main.cpp' : 'code.ino'}</span>
           </div>
           <div className="flex items-center gap-4">
              <button onClick={() => navigator.clipboard.writeText(code)} className="text-gray-400 hover:text-white transition-colors flex items-center gap-1.5" title="Copy code">
@@ -237,9 +237,9 @@ function CodePreviewModal({ code, language, onClose }: { code: string; language:
              </button>
           </div>
         </div>
-        <div className="flex-1 overflow-auto p-6 bg-[var(--ide-bg)]">
+        <div className="flex-1 overflow-auto p-6 bg-[#090909]">
           <pre 
-            className="text-[13px] leading-relaxed font-mono text-gray-200 whitespace-pre-wrap"
+            className="text-[13px] leading-relaxed font-mono text-[#d4d4d4] whitespace-pre-wrap"
             dangerouslySetInnerHTML={{ __html: highlightCode(code) }}
           />
         </div>
@@ -1356,7 +1356,7 @@ export function CircuitCanvas({ data, currentStep: currentStepIndex, onStepChang
   }, []);
 
   return (
-    <div id="circuit-canvas-container" ref={containerRef} className="relative w-full h-full bg-[var(--ide-raised)] rounded-xl overflow-hidden border border-gray-800 shadow-2xl flex flex-col select-none">
+    <div id="circuit-canvas-container" ref={containerRef} className="relative w-full h-full bg-[#1e1e1e] rounded-xl overflow-hidden border border-gray-800 shadow-2xl flex flex-col select-none">
       <style>{`
         @keyframes dashHologram {
           to { stroke-dashoffset: -1000; }
@@ -1384,7 +1384,7 @@ export function CircuitCanvas({ data, currentStep: currentStepIndex, onStepChang
 
         onClick={() => { setSelectedComponentId(null); setSelectedWireId(null); }}
         style={{
-          backgroundImage: 'radial-gradient(circle, var(--line-2) 1px, transparent 1.2px)',
+          backgroundImage: 'radial-gradient(circle, rgba(255,255,255,0.15) 1px, transparent 1px)',
           backgroundSize: `${20 * transform.scale}px ${20 * transform.scale}px`,
           backgroundPosition: `${transform.x}px ${transform.y}px`,
           cursor: isPanning ? 'grabbing' : 'grab'
@@ -1395,7 +1395,7 @@ export function CircuitCanvas({ data, currentStep: currentStepIndex, onStepChang
       <div 
         className="absolute inset-0 pointer-events-none z-0"
         style={{
-          background: `radial-gradient(400px circle at ${mousePos.x}px ${mousePos.y}px, var(--accent-soft), transparent 40%)`
+          background: `radial-gradient(400px circle at ${mousePos.x}px ${mousePos.y}px, rgba(255,255,255,0.04), transparent 40%)`
         }}
       />
 
@@ -1892,7 +1892,7 @@ export function CircuitCanvas({ data, currentStep: currentStepIndex, onStepChang
       {/* Zoom Controls - Bottom Left Corner (Touch, Tablet & Desktop Optimized) */}
       <div 
         data-canvas-overlay="true"
-        className="absolute bottom-4 left-4 z-30 flex items-center gap-1 bg-[var(--ide-panel)]/90 backdrop-blur-md border border-gray-700/80 rounded-xl px-2.5 py-1.5 shadow-2xl select-none"
+        className="absolute bottom-4 left-4 z-30 flex items-center gap-1 bg-[#121316]/90 backdrop-blur-md border border-gray-700/80 rounded-xl px-2.5 py-1.5 shadow-2xl select-none"
         style={{ touchAction: 'manipulation' }}
       >
         <button 
@@ -1941,7 +1941,7 @@ export function CircuitCanvas({ data, currentStep: currentStepIndex, onStepChang
             dragListener={false}
             dragMomentum={false}
             dragConstraints={containerRef}
-            className="absolute bottom-20 right-6 z-30 w-[min(380px,calc(100vw-32px))] overflow-hidden rounded-xl border border-gray-700/90 bg-[var(--ide-panel)]/95 shadow-2xl backdrop-blur-md pointer-events-auto transform-gpu select-none"
+            className="absolute bottom-20 right-6 z-30 w-[min(380px,calc(100vw-32px))] overflow-hidden rounded-xl border border-gray-700/90 bg-[#101418]/95 shadow-2xl backdrop-blur-md pointer-events-auto transform-gpu select-none"
           >
             <div className="border-b border-gray-800 px-3 py-2">
               <div className="flex items-center justify-between gap-2">
@@ -2043,7 +2043,7 @@ export function CircuitCanvas({ data, currentStep: currentStepIndex, onStepChang
             dragListener={false}
             dragMomentum={false}
             dragConstraints={containerRef}
-            className="absolute bottom-20 right-6 z-30 bg-[var(--ide-bg)]/95 backdrop-blur-md border border-neutral-800 rounded-xl p-3 w-[min(320px,calc(100vw-32px))] shadow-2xl pointer-events-auto transform-gpu overflow-hidden select-none"
+            className="absolute bottom-20 right-6 z-30 bg-[#0a0a0a]/95 backdrop-blur-md border border-neutral-800 rounded-xl p-3 w-[min(320px,calc(100vw-32px))] shadow-2xl pointer-events-auto transform-gpu overflow-hidden select-none"
           >
             <div className="flex items-center justify-between mb-2 pb-2 border-b border-gray-800">
               <h3 className="text-xs font-bold text-neutral-200 flex items-center gap-1.5">
@@ -2101,7 +2101,7 @@ export function CircuitCanvas({ data, currentStep: currentStepIndex, onStepChang
                         </div>
                       </div>
                       
-                      <div className="bg-[var(--ide-panel)]/80 rounded-lg p-2.5 border border-neutral-800">
+                      <div className="bg-[#141414]/80 rounded-lg p-2.5 border border-neutral-800">
                         <h4 className="text-[9px] uppercase tracking-wider text-neutral-400 font-bold mb-1.5">Estimated Telemetry</h4>
                         <div className="grid grid-cols-2 gap-2">
                           {Object.entries(getWireStats(w.color, w.fromPin, w.labelText)).map(([k, v]) => (
@@ -2121,7 +2121,7 @@ export function CircuitCanvas({ data, currentStep: currentStepIndex, onStepChang
                     const compDef = accumulatedState.components.find((component: any) => component.id === selectedComponentId);
                     if (!compDef) return null;
                     return (
-                      <div className="bg-[var(--ide-panel)]/80 rounded-lg p-2.5 border border-neutral-800">
+                      <div className="bg-[#141414]/80 rounded-lg p-2.5 border border-neutral-800">
                         <h4 className="text-[9px] uppercase tracking-wider text-neutral-400 font-bold mb-1.5">Component Specs</h4>
                         <div className="grid grid-cols-2 gap-2">
                           {Object.entries(getComponentStats(compDef.type)).map(([k, v]) => (
@@ -2174,7 +2174,7 @@ export function CircuitCanvas({ data, currentStep: currentStepIndex, onStepChang
             dragListener={false}
             dragMomentum={false}
             dragConstraints={containerRef}
-            className="absolute bottom-20 left-1/2 -translate-x-1/2 z-30 bg-[var(--ide-panel)]/95 backdrop-blur-md border border-gray-700 rounded-xl p-4 w-[min(340px,calc(100vw-32px))] max-h-[50vh] overflow-y-auto shadow-2xl pointer-events-auto transform-gpu select-none"
+            className="absolute bottom-20 left-1/2 -translate-x-1/2 z-30 bg-[#111]/95 backdrop-blur-md border border-gray-700 rounded-xl p-4 w-[min(340px,calc(100vw-32px))] max-h-[50vh] overflow-y-auto shadow-2xl pointer-events-auto transform-gpu select-none"
           >
             <div className="flex items-center justify-between mb-3 pb-1 border-b border-neutral-800">
               <h3 className="text-xs font-bold text-neutral-300 uppercase tracking-wider">All Steps ({data.steps.length})</h3>
@@ -2267,7 +2267,7 @@ export function CircuitCanvas({ data, currentStep: currentStepIndex, onStepChang
               dragListener={false}
               dragMomentum={false}
               dragConstraints={containerRef}
-              className="absolute bottom-20 left-1/2 -translate-x-1/2 z-30 w-[min(420px,calc(100vw-32px))] max-h-[min(420px,calc(100vh-180px))] overflow-y-auto bg-[var(--ide-bg)]/95 backdrop-blur-md border border-neutral-800 rounded-xl px-3.5 py-3 shadow-2xl space-y-2 pointer-events-auto select-none transform-gpu scrollbar-thin scrollbar-thumb-gray-800"
+              className="absolute bottom-20 left-1/2 -translate-x-1/2 z-30 w-[min(420px,calc(100vw-32px))] max-h-[min(420px,calc(100vh-180px))] overflow-y-auto bg-[#0a0a0a]/95 backdrop-blur-md border border-neutral-800 rounded-xl px-3.5 py-3 shadow-2xl space-y-2 pointer-events-auto select-none transform-gpu scrollbar-thin scrollbar-thumb-gray-800"
             >
               {/* Phase badge + instruction */}
               <div className="flex items-start gap-2">
@@ -2358,7 +2358,7 @@ export function CircuitCanvas({ data, currentStep: currentStepIndex, onStepChang
                     )}
                     
                     {extractedCode && (
-                      <div className="bg-[var(--ide-bg)] rounded-lg p-2 border border-gray-800 shadow-inner mt-2">
+                      <div className="bg-[#0a0a0a] rounded-lg p-2 border border-gray-800 shadow-inner mt-2">
                         <div className="flex items-center justify-between mb-2">
                           <span className="text-[9px] text-gray-400 font-mono uppercase tracking-wider bg-gray-900 px-1.5 py-0.5 rounded border border-gray-700">{extractedLang}</span>
                           <div className="flex items-center gap-1">
@@ -2427,7 +2427,7 @@ export function CircuitCanvas({ data, currentStep: currentStepIndex, onStepChang
           className="absolute bottom-4 left-1/2 -translate-x-1/2 z-30 pointer-events-auto"
         >
           <div 
-            className="bg-[var(--ide-panel)]/90 backdrop-blur-md border border-gray-700/80 rounded-xl px-2.5 py-1.5 shadow-2xl flex items-center gap-1.5 select-none shrink-0"
+            className="bg-[#121316]/90 backdrop-blur-md border border-gray-700/80 rounded-xl px-2.5 py-1.5 shadow-2xl flex items-center gap-1.5 select-none shrink-0"
             style={{ touchAction: 'manipulation' }}
           >
             <button 
@@ -2596,12 +2596,12 @@ export function CircuitCanvas({ data, currentStep: currentStepIndex, onStepChang
                   }}
                   className={`flex items-center gap-1.5 h-9 px-3 sm:h-8 sm:px-2.5 rounded-lg font-bold text-xs transition-all duration-300 cursor-pointer active:scale-95 shrink-0 ${
                     isBoardConnected
-                      ? 'bg-[var(--ide-panel)] text-white hover:bg-[var(--ide-raised)] border border-neutral-700'
+                      ? 'bg-[#111] text-white hover:bg-[#1a1a1a] border border-neutral-700'
                       : 'bg-gray-800 text-gray-500 hover:bg-gray-700 border border-gray-800'
                   }`}
-                  title={isBoardConnected ? 'Use Openwell to compile and flash this step to the detected board' : 'Connect your Arduino by USB, then use Openwell Flash to Board'}
+                  title={isBoardConnected ? 'Use Kaktus to compile and flash this step to the detected board' : 'Connect your Arduino by USB, then use Kaktus Flash to Board'}
                 >
-                  <Zap size={12} className={isBoardConnected ? 'text-neutral-200' : ''} /> Flash in Openwell
+                  <Zap size={12} className={isBoardConnected ? 'text-neutral-200' : ''} /> Flash in Kaktus
                 </button>
               );
             })()}
@@ -2622,9 +2622,9 @@ export function CircuitCanvas({ data, currentStep: currentStepIndex, onStepChang
             dragListener={false}
             dragMomentum={false}
             dragConstraints={containerRef}
-            className="absolute bottom-16 right-4 z-40 bg-[var(--ide-bg)]/95 backdrop-blur-md border border-neutral-800 rounded-xl w-[min(380px,calc(100vw-32px))] shadow-2xl overflow-hidden select-none"
+            className="absolute bottom-16 right-4 z-40 bg-[#090909]/95 backdrop-blur-md border border-neutral-800 rounded-xl w-[min(380px,calc(100vw-32px))] shadow-2xl overflow-hidden select-none"
           >
-            <div className="flex items-center justify-between px-3 py-2 border-b border-neutral-800 bg-[var(--ide-panel)]/80">
+            <div className="flex items-center justify-between px-3 py-2 border-b border-neutral-800 bg-[#121212]/80">
               <div className="flex items-center gap-1.5 text-xs font-semibold text-neutral-200">
                 <MessageCircle size={14} /> Canvas AI Assistant
               </div>
@@ -2709,7 +2709,7 @@ export function CircuitCanvas({ data, currentStep: currentStepIndex, onStepChang
         className={`absolute bottom-4 right-4 z-40 p-2.5 rounded-full transition-all shadow-xl cursor-pointer ${
           canvasChatOpen 
             ? 'bg-neutral-200 text-black ring-2 ring-white/20'
-            : 'bg-[var(--ide-panel)]/90 text-gray-400 hover:text-white hover:bg-[var(--ide-raised)] border border-neutral-800'
+            : 'bg-[#111]/90 text-gray-400 hover:text-white hover:bg-[#181818] border border-neutral-800'
         }`}
         title={canvasChatOpen ? "Close AI Chat" : "Open Canvas AI Chat"}
         aria-label="Canvas AI Chat"
@@ -2727,10 +2727,10 @@ export function CircuitCanvas({ data, currentStep: currentStepIndex, onStepChang
             data-canvas-overlay="true"
             onWheel={event => event.stopPropagation()}
             style={{ overscrollBehavior: 'contain' }}
-            className="absolute inset-0 z-[200] bg-[var(--ide-raised)] flex flex-col"
+            className="absolute inset-0 z-[200] bg-[#1e1e1e] flex flex-col"
           >
             {/* Title Bar */}
-            <div className="flex items-center justify-between h-9 bg-[var(--ide-raised)] border-b border-[var(--ide-line)] px-3 shrink-0">
+            <div className="flex items-center justify-between h-9 bg-[#181818] border-b border-[#2b2b2b] px-3 shrink-0">
               <div className="flex items-center gap-2">
                 <div className="flex items-center gap-1.5">
                   <button type="button" title="Close editor" aria-label="Close editor" className="w-3 h-3 rounded-full bg-neutral-500 hover:bg-neutral-300" onClick={closeCodePreview} />
@@ -2769,9 +2769,9 @@ export function CircuitCanvas({ data, currentStep: currentStepIndex, onStepChang
                     onClick={flashPreviewCodeInApp}
                     disabled={!previewCode.code.trim()}
                     className="text-[10px] font-semibold text-black bg-white hover:bg-neutral-200 disabled:opacity-40 disabled:cursor-not-allowed px-2.5 py-1 rounded transition-colors"
-                    title="Compile and flash using Openwell in-app controls"
+                    title="Compile and flash using Kaktus in-app controls"
                   >
-                    Flash in Openwell
+                    Flash in Kaktus
                   </button>
                 )}
                 <button
@@ -2784,7 +2784,7 @@ export function CircuitCanvas({ data, currentStep: currentStepIndex, onStepChang
             </div>
 
             {/* Breadcrumb Bar */}
-            <div className="flex items-center h-6 bg-[var(--ide-raised)] border-b border-[var(--ide-line)] px-3 text-[10px] text-gray-500 gap-1 shrink-0">
+            <div className="flex items-center h-6 bg-[#181818] border-b border-[#2b2b2b] px-3 text-[10px] text-gray-500 gap-1 shrink-0">
               <span className="text-gray-400">{data?.project_name || 'Project'}</span>
               <span>›</span>
               <span className="text-gray-400">src</span>
@@ -2794,20 +2794,20 @@ export function CircuitCanvas({ data, currentStep: currentStepIndex, onStepChang
               </span>
             </div>
 
-            {isArduinoCodePreview && <div className="shrink-0 border-b border-[var(--ide-line)] bg-[var(--ide-raised)] px-4 py-2 text-[10px] leading-relaxed text-gray-400">
+            {isArduinoCodePreview && <div className="shrink-0 border-b border-[#2b2b2b] bg-[#1e1e1e] px-4 py-2 text-[10px] leading-relaxed text-gray-400">
               <p className="text-gray-300">
                 Test target: <span className="text-neutral-200">{data?.project_name || 'Current module'}</span>
                 {' · '}Step {previewCode.stepIndex + 1}/{data?.steps.length || 1}
                 {data?.steps[previewCode.stepIndex]?.phase ? ` · ${data.steps[previewCode.stepIndex].phase}` : ''}
                 {data?.steps[previewCode.stepIndex]?.instruction ? ` — ${data.steps[previewCode.stepIndex].instruction}` : ''}
               </p>
-              <p>Save edits to this step, then use Flash in Openwell → choose the board and USB port → Flash → Serial Monitor. Compile success alone does not confirm a physical hardware test.</p>
+              <p>Save edits to this step, then use Flash in Kaktus → choose the board and USB port → Flash → Serial Monitor. Compile success alone does not confirm a physical hardware test.</p>
               <p className="mt-0.5 text-neutral-300">{codeSaveStatus}</p>
             </div>}
 
             {/* Code Editor Area */}
-            <div className="flex flex-1 min-h-0 overflow-hidden bg-[var(--ide-raised)] font-mono text-[13px] leading-[20px]">
-              <div className="relative w-[58px] shrink-0 overflow-hidden border-r border-[var(--ide-line)] bg-[var(--ide-raised)] text-right text-[11px] text-gray-500 select-none">
+            <div className="flex flex-1 min-h-0 overflow-hidden bg-[#1e1e1e] font-mono text-[13px] leading-[20px]">
+              <div className="relative w-[58px] shrink-0 overflow-hidden border-r border-[#333333] bg-[#1e1e1e] text-right text-[11px] text-[#858585] select-none">
                 <div ref={previewLineNumberRef} className="absolute top-0 left-0 w-full px-3 py-2">
                   {previewCode.code.split('\n').map((_, index) => <div key={index} className="h-[20px]">{index + 1}</div>)}
                 </div>
@@ -2816,7 +2816,7 @@ export function CircuitCanvas({ data, currentStep: currentStepIndex, onStepChang
                 <pre
                   ref={previewCodeLayerRef}
                   aria-hidden="true"
-                  className="pointer-events-none absolute top-0 left-0 m-0 min-h-full min-w-max whitespace-pre px-4 py-2 pr-8 font-mono text-[13px] leading-[20px] text-gray-200"
+                  className="pointer-events-none absolute top-0 left-0 m-0 min-h-full min-w-max whitespace-pre px-4 py-2 pr-8 font-mono text-[13px] leading-[20px] text-[#d4d4d4]"
                   dangerouslySetInnerHTML={{ __html: highlightCode(previewCode.code) }}
                 />
                 <textarea
@@ -2839,7 +2839,7 @@ export function CircuitCanvas({ data, currentStep: currentStepIndex, onStepChang
             </div>
 
             {/* Status Bar */}
-            <div className="flex items-center justify-between h-6 bg-[var(--ide-raised)] border-t border-[var(--ide-line)] px-3 text-[10px] text-neutral-400 shrink-0">
+            <div className="flex items-center justify-between h-6 bg-[#181818] border-t border-[#2b2b2b] px-3 text-[10px] text-neutral-400 shrink-0">
               <div className="flex items-center gap-3">
                 <span>{previewCode.language.toUpperCase()}</span>
                 <span>{previewCode.code.split('\n').length} lines</span>
@@ -2847,7 +2847,7 @@ export function CircuitCanvas({ data, currentStep: currentStepIndex, onStepChang
               <div className="flex items-center gap-3">
                 <span>UTF-8</span>
                 <span>Spaces: 2</span>
-                <span>Openwell IDE</span>
+                <span>Kaktus IDE</span>
               </div>
             </div>
           </motion.div>
@@ -2857,15 +2857,15 @@ export function CircuitCanvas({ data, currentStep: currentStepIndex, onStepChang
       {/* Expanded Verification Modal */}
       {expandedVerifyText && (
         <div data-canvas-overlay="true" onWheel={event => event.stopPropagation()} className="fixed inset-0 z-[99999] bg-black/80 backdrop-blur-md flex items-center justify-center p-6">
-          <div className="bg-[var(--ide-panel)] border border-gray-700 rounded-xl w-full max-w-3xl flex flex-col shadow-2xl overflow-hidden max-h-[85vh]" style={{ overscrollBehavior: 'contain' }}>
-            <div className="flex items-center justify-between p-4 border-b border-gray-800 bg-[var(--ide-raised)]">
+          <div className="bg-[#111] border border-gray-700 rounded-xl w-full max-w-3xl flex flex-col shadow-2xl overflow-hidden max-h-[85vh]" style={{ overscrollBehavior: 'contain' }}>
+            <div className="flex items-center justify-between p-4 border-b border-gray-800 bg-[#1a1a1a]">
               <h3 className="text-white font-bold flex items-center gap-2"><CheckCircle2 className="text-neutral-300" /> Verification Details</h3>
               <button onClick={() => setExpandedVerifyText(null)} className="text-gray-400 hover:text-white transition-colors p-1 rounded hover:bg-gray-800"><X size={20}/></button>
             </div>
             <div className="p-6 overflow-y-auto text-gray-200 text-sm leading-relaxed whitespace-pre-wrap">
               {expandedVerifyText}
             </div>
-            <div className="p-4 border-t border-gray-800 bg-[var(--ide-raised)] flex justify-end">
+            <div className="p-4 border-t border-gray-800 bg-[#1a1a1a] flex justify-end">
               <button
                 onClick={() => setExpandedVerifyText(null)}
                 className="px-4 py-2 bg-gray-800 hover:bg-gray-700 text-white rounded-lg text-sm font-medium transition-colors"
@@ -2878,16 +2878,8 @@ export function CircuitCanvas({ data, currentStep: currentStepIndex, onStepChang
       )}
 
       {!data && (
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-4 text-center">
-          <div className="relative grid h-28 w-28 place-items-center">
-            <span className="absolute inset-0 rounded-full border border-[var(--line)]" />
-            <span className="absolute inset-3 rounded-full border border-dashed border-[var(--line-2)]" style={{ animation: 'ow-spin 40s linear infinite' }} />
-            <svg viewBox="0 0 40 40" className="h-10 w-10 text-[var(--ink-3)]" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round"><rect x="12" y="12" width="16" height="16" rx="2" />{[15, 20, 25].map(v => <g key={v}><path d={`M${v} 12V7M${v} 28v5M12 ${v}H7M28 ${v}h5`} /></g>)}</svg>
-          </div>
-          <div>
-            <div className="font-tech text-[13px] uppercase tracking-[0.2em] text-[var(--ink-2)]">Empty board</div>
-            <div className="mt-1 text-[13px] text-[var(--ink-3)]">Describe a circuit in the chat and it will be wired here.</div>
-          </div>
+        <div className="absolute inset-0 flex items-center justify-center text-gray-600 font-medium text-sm">
+          Ask the agent to build a circuit...
         </div>
       )}
     </div>

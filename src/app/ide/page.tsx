@@ -9,18 +9,16 @@ import { ChatBox, ImplementationPlanCard } from '@/components/ChatBox';
 import { ModelSelector } from '@/components/ModelSelector';
 import type { TerminalCommandResult, TerminalConnectionStatus, TerminalRef } from '@/components/Terminal';
 import type { TutorialData } from '@/components/CircuitCanvas';
-import { TerminalSquare, X, Cpu, Cable, Usb, Trash2, RefreshCw, PanelLeftClose, PanelLeftOpen, Home as HomeIcon, Plus, GitMerge } from 'lucide-react';
+import { TerminalSquare, X, Layers, Cpu, Cable, Zap, CircuitBoard, Usb, Upload, Trash2, Circle, LogOut, ShieldAlert, AlertTriangle, AlertCircle, RefreshCw } from 'lucide-react';
+import { UpgradeModal } from '@/components/UpgradeModal';
 import { extractProjectPlanResponse } from '@/lib/agent/protocol';
 import type { PlanBuildAction, ProjectPlan, ResearchSource } from '@/lib/agent/protocol';
 import { buildChatProjectMemory, insertStepsAfter, mergeCircuitSteps } from '@/lib/agent/workspace';
 import { useAuth } from '@/components/AuthProvider';
 import { getApiPool } from '@/lib/admin';
-import { OpenwellMark } from '@/components/brand/Logo';
-import { ThemeSwitcher } from '@/components/theme/ThemeSwitcher';
-import { IdeIntro } from '@/components/transition/IdeIntro';
-import { syncToFirebase, loadFromFirebase } from '@/lib/firebase-sync';
 import { signOut } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
+import { syncToFirebase, loadFromFirebase } from '@/lib/firebase-sync';
 import { getTokenLimit, getStoredTokensUsed, getTimeUntilMidnight, checkAndResetDailyTokens } from '@/lib/tokens';
 import {
   CHAT_SESSION_REGISTRY_KEY,
@@ -132,7 +130,7 @@ export default function Home() {
 
   useEffect(() => {
     if (!authLoading && !user) {
-      router.replace('/login?redirect=/ide');
+      router.push('/');
     } else if (user) {
       setUserRole('USER');
       user.getIdTokenResult(true).then(result => {
@@ -349,7 +347,7 @@ export default function Home() {
   const [bridgeSetupRunning, setBridgeSetupRunning] = useState(false);
   const terminalRef = useRef<TerminalRef>(null);
 
-  const [sidebarWidth, setSidebarWidth] = useState(360);
+  const [sidebarWidth, setSidebarWidth] = useState(340);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const isDraggingSidebar = useRef(false);
 
@@ -668,51 +666,57 @@ export default function Home() {
   if (!authLoading && !user) return null;
 
   return (
-    <div className="ow-ide min-h-screen h-screen bg-canvas text-ink flex flex-col font-sans overflow-hidden">
-      <IdeIntro />
-      {/* Top bar */}
-      <motion.header
-        initial={{ y: -12, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ duration: 0.5, delay: 0.15 }}
-        className="relative h-12 flex items-center justify-between gap-3 px-2.5 bg-canvas-2 border-b border-line flex-shrink-0 select-none"
-      >
-        {/* Left: brand + panel toggles */}
-        <div className="flex items-center h-full gap-2">
-          <Link href="/" title="Back to the Openwell Labs home page" className="group flex items-center gap-2 rounded-lg px-1.5 py-1 hover:bg-accent-soft transition-colors">
-            <OpenwellMark className="w-6 text-ink transition-transform duration-500 group-hover:rotate-90" />
-            <span className="hidden md:flex flex-col leading-none">
-              <span className="font-tech text-[12px] font-semibold tracking-[0.2em]">OPENWELL</span>
-              <span className="font-tech text-[7.5px] tracking-[0.55em] text-muted mt-0.5">WORKSPACE</span>
-            </span>
-          </Link>
-
-          <span className="mx-1 h-5 w-px bg-line" />
-
-          <nav className="flex items-center gap-1 rounded-full border border-line bg-surface/60 p-0.5 text-[12px] font-tech">
-            <button
+    <div className="min-h-screen h-screen bg-[#0a0a0a] text-gray-100 flex flex-col font-sans overflow-hidden dark-ui">
+      {plan !== 'free' && planExpiresAt && new Date(planExpiresAt.getTime() - 3 * 24 * 60 * 60 * 1000) < new Date() && (
+        <div className="bg-neutral-950 text-neutral-300 border-b border-neutral-800 px-4 py-1.5 text-[12px] flex items-center justify-center gap-2 flex-shrink-0">
+          <AlertTriangle size={14} />
+          Your {plan.toUpperCase()} plan is ending soon. Renew to continue benefits.
+          <button onClick={() => setIsUpgradeModalOpen(true)} className="underline font-medium hover:text-white ml-2 cursor-pointer bg-transparent border-none p-0 text-[12px]">Renew now</button>
+        </div>
+      )}
+      {/* Top Navbar */}
+      <header className="h-8 flex items-center justify-between pl-2 bg-[#181818] border-b border-[#2b2b2b] flex-shrink-0 select-none font-sans">
+        {/* Left: Logo & Menu */}
+        <div className="flex items-center h-full">
+          <div className="w-8 h-full flex items-center justify-center mr-1">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
+              <defs>
+                <linearGradient id="rainbowGrad" x1="0" y1="24" x2="24" y2="0" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#eab308" />
+                  <stop offset="50%" stopColor="#22c55e" />
+                  <stop offset="100%" stopColor="#f97316" />
+                </linearGradient>
+              </defs>
+              <g stroke="url(#rainbowGrad)">
+                <path d="M12 22V4" />
+                <path d="M12 14H9a2 2 0 0 1-2-2V8" />
+                <path d="M12 10h3a2 2 0 0 0 2-2V5" />
+              </g>
+            </svg>
+          </div>
+          <nav className="flex items-center text-[12px] sm:text-[13px] text-[#cccccc] h-full gap-1 ml-1 sm:ml-2">
+            <button 
               onClick={() => setIsSidebarOpen(prev => !prev)}
-              className={`h-7 px-3 flex items-center gap-1.5 rounded-full transition-colors cursor-pointer ${isSidebarOpen ? 'bg-accent text-accent-ink' : 'text-muted hover:text-ink'}`}
-              title={isSidebarOpen ? 'Hide the chat panel' : 'Show the chat panel'}
-              aria-label="Toggle chat panel"
+              className={`px-2 sm:px-2.5 h-full flex items-center hover:bg-[#333333] rounded-md transition-colors gap-1.5 cursor-pointer ${isSidebarOpen ? 'text-blue-400 bg-[#252525]' : 'text-gray-400'}`}
+              title={isSidebarOpen ? "Collapse Chat Sidebar (full screen canvas for tablets)" : "Expand Chat Sidebar"}
+              aria-label="Toggle Chat Sidebar"
             >
-              {isSidebarOpen ? <PanelLeftClose size={13} /> : <PanelLeftOpen size={13} />}
-              <span className="hidden sm:inline">Chat</span>
+              <Layers size={13} />
+              <span className="hidden sm:inline">{isSidebarOpen ? 'Hide Chat' : 'Chat'}</span>
             </button>
-            <button
+
+            <button 
               onClick={() => {
                 const open = !isTerminalOpen;
                 if (open) setHasOpenedTerminal(true);
                 setIsTerminalOpen(open);
                 if (open) setIsFlashOpen(false);
               }}
-              className={`h-7 px-3 flex items-center gap-1.5 rounded-full transition-colors cursor-pointer ${isTerminalOpen ? 'bg-accent text-accent-ink' : 'text-muted hover:text-ink'}`}
-              title="Open the local terminal"
+              className={`px-2.5 sm:px-3 h-full flex items-center hover:bg-[#333333] rounded-md transition-colors cursor-pointer ${isTerminalOpen ? 'bg-[#333333] text-white' : ''}`}
             >
-              <TerminalSquare size={13} />
-              <span className="hidden sm:inline">Terminal</span>
+              Terminal
             </button>
-            <button
+            <button 
               onClick={async () => {
                 if (isFlashOpen) {
                   setIsFlashOpen(false);
@@ -729,103 +733,173 @@ export default function Home() {
                 setIsFlashOpen(true);
                 setIsTerminalOpen(false);
               }}
-              className={`h-7 px-3 flex items-center gap-1.5 rounded-full transition-colors cursor-pointer ${isFlashOpen ? 'bg-accent text-accent-ink' : 'text-muted hover:text-ink'}`}
+              className={`px-2.5 sm:px-3 h-full flex items-center hover:bg-[#333333] rounded-md transition-colors cursor-pointer ${isFlashOpen ? 'bg-[#333333] text-white' : ''} gap-1.5`}
               title="Connect a microcontroller and open the hardware console"
             >
               <Usb size={13} />
-              <span className="hidden sm:inline max-w-[120px] truncate">{connectedDeviceName || 'Connect'}</span>
-              {connectedDeviceName && <span className="hidden sm:flex h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />}
+              <span className="hidden sm:inline">{connectedDeviceName || 'Connect'}</span>
+              {connectedDeviceName && <span className="hidden sm:flex h-1.5 w-1.5 rounded-full bg-green-400 animate-pulse" />}
             </button>
           </nav>
         </div>
-
-        {/* Centre: project + stats */}
-        <div className="absolute left-1/2 -translate-x-1/2 hidden md:flex items-center gap-3">
-          <span className="font-tech text-[13px] tracking-wide text-ink max-w-[260px] truncate">
-            {circuitData?.project_name || activeCircuitTab.name}
+        
+        {/* Center: Title */}
+        <div className="absolute left-1/2 -translate-x-1/2 flex items-center gap-3">
+          <span className="text-gray-100 font-semibold tracking-wide text-sm">
+            Kaktus
           </span>
           {stats ? (
-            <div className="flex items-center gap-2 rounded-full border border-line bg-surface/60 px-2.5 py-1 font-mono text-[10.5px] text-muted">
-              <span className="flex items-center gap-1" title="Components"><Cpu size={11} className="text-accent" /> {stats.comps}</span>
-              <span className="w-px h-3 bg-line-2"></span>
-              <span className="flex items-center gap-1" title="Connections"><Cable size={11} className="text-accent" /> {stats.wires}</span>
-              {totalSteps > 0 && (<><span className="w-px h-3 bg-line-2"></span><span title="Build step">step {currentStep + 1}/{totalSteps}</span></>)}
+            <div className="flex items-center gap-2 text-[10px] font-medium px-2 py-0.5 text-gray-400">
+              <span className="flex items-center gap-1" title="Components"><Cpu size={10} className="text-gray-400" /> {stats.comps}</span>
+              <span className="w-px h-3 bg-gray-700"></span>
+              <span className="flex items-center gap-1" title="Connections"><Cable size={10} className="text-gray-400" /> {stats.wires}</span>
             </div>
-          ) : (
-            <span className="rounded-full border border-line px-2.5 py-1 font-mono text-[10.5px] text-faint">empty board</span>
-          )}
+          ) : null}
         </div>
-
-        {/* Right: theme, session */}
-        <div className="flex items-center h-full gap-2">
-          <ThemeSwitcher compact />
-          {(userRole === 'ADMIN' || userRole === 'SUPER_ADMIN') && (
-            <Link href="/admin" className="hidden md:flex items-center gap-1.5 rounded-full border border-accent/40 bg-accent-soft px-2.5 py-1 text-[11px] font-medium text-ink hover:border-accent transition-colors" title="Admin Panel">
-              Admin
-            </Link>
-          )}
+        
+        {/* Right: Actions */}
+        <div className="flex items-center h-full pr-4 gap-3">
           {user && (
-            <details className="group relative">
-              <summary className="flex items-center gap-2 rounded-full border border-line bg-surface/60 py-1 pl-1 pr-3 cursor-pointer list-none hover:border-line-2 transition-colors [&::-webkit-details-marker]:hidden" title="Account and plan">
-                <span className="grid h-6 w-6 place-items-center rounded-full bg-accent text-accent-ink text-[11px] font-semibold">
-                  {(user.displayName || user.email || 'U')[0].toUpperCase()}
-                </span>
-                <span className="hidden sm:flex flex-col leading-none">
-                  <span className="max-w-[120px] truncate text-[11px] text-ink">{user.displayName || user.email?.split('@')[0] || 'User'}</span>
-                  <span className="mt-0.5 font-mono text-[9px] uppercase tracking-wider text-faint">{isSyncing ? 'saving…' : plan === 'free' ? 'free plan' : `${plan} plan`}</span>
-                </span>
-              </summary>
-              <div className="absolute right-0 top-[calc(100%+8px)] z-[100] w-64 rounded-2xl border border-line bg-surface p-3 shadow-2xl">
-                <div className="border-b border-line pb-3">
-                  <p className="truncate text-xs font-medium text-ink">{user.displayName || user.email?.split('@')[0] || 'User'}</p>
-                  <p className="mt-0.5 truncate font-mono text-[10px] text-faint">{user.email}</p>
-                </div>
-                <div className="flex items-center justify-between gap-3 py-3">
-                  <div>
-                    <p className="ow-label text-faint">Current plan</p>
-                    <p className="mt-1 text-xs font-semibold capitalize text-ink">{plan} Pack</p>
+            <>
+              {/* Token Usage Bar */}
+              <div 
+                onClick={() => { if (role !== 'TEST' && totalTokens >= tokenLimit) setIsUpgradeModalOpen(true); }}
+                className={`flex items-center gap-3 mr-2 px-3 py-1.5 rounded-md border transition-all ${
+                  totalTokens >= tokenLimit
+                    ? 'bg-[#101010] border-neutral-500 cursor-pointer'
+                    : 'bg-[#101010] border-neutral-800'
+                }`}
+                title={
+                  role === 'TEST'
+                    ? `TEST Account (500k Allowance): ${Math.min(100, Math.max(0, (totalTokens / (tokenLimit || 1)) * 100)).toFixed(1)}% used (${(totalTokens).toLocaleString()} / ${tokenLimit.toLocaleString()} tokens). Gemini provider rate limits & safety controls apply.`
+                    : totalTokens >= tokenLimit
+                      ? 'Daily token limit exceeded (100% used). Click to upgrade plan.'
+                      : `${Math.min(100, Math.max(0, (totalTokens / (tokenLimit || 1)) * 100)).toFixed(1)}% used today (${(totalTokens).toLocaleString()} / ${tokenLimit.toLocaleString()} tokens)`
+                }
+              >
+                <div className="flex flex-col items-end w-32">
+                  <div className="flex justify-between w-full mb-1">
+                    <span className={`text-[9px] font-semibold uppercase tracking-wider ${
+                      role === 'TEST' || totalTokens >= tokenLimit
+                        ? 'text-neutral-200 font-bold'
+                        : totalTokens / tokenLimit >= 0.8
+                          ? 'text-neutral-300'
+                          : 'text-gray-400'
+                    }`}>
+                      {role === 'TEST'
+                        ? 'TEST (500K)'
+                        : totalTokens >= tokenLimit
+                          ? 'Exceeded'
+                          : (plan === 'free' ? 'Free Plan' : `${plan.toUpperCase()}`)}
+                    </span>
+                    <span className={`text-[9px] font-medium ${
+                      role === 'TEST' || totalTokens >= tokenLimit
+                        ? 'text-neutral-200 font-bold'
+                        : totalTokens / tokenLimit >= 0.8
+                          ? 'text-neutral-300'
+                          : 'text-neutral-400'
+                    }`}>
+                      {`${Math.min(100, Math.max(0, (totalTokens / (tokenLimit || 1)) * 100)).toFixed(1)}%`}
+                    </span>
                   </div>
-                  <span className="font-mono text-[10px] text-muted">{lastSaved ? `saved ${lastSaved}` : 'synced'}</span>
-                </div>
-                <div className="flex gap-2 border-t border-line pt-3">
-                  <Link href="/profile" className="flex-1 rounded-full border border-line px-2 py-1.5 text-center text-[11px] text-muted transition-colors hover:border-line-2 hover:text-ink">
-                    My profile
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => { router.push('/'); setTimeout(() => signOut(auth), 100); }}
-                    className="flex-1 rounded-full bg-ink px-2 py-1.5 text-[11px] font-medium text-canvas transition-opacity hover:opacity-85 cursor-pointer"
-                  >
-                    Sign out
-                  </button>
+                  <div className="w-full h-1.5 bg-gray-800 rounded-full overflow-hidden">
+                    <div 
+                      className="h-full rounded-full bg-neutral-300 transition-all duration-500"
+                      style={{ width: `${Math.min(100, (totalTokens / tokenLimit) * 100)}%` }}
+                    />
+                  </div>
                 </div>
               </div>
-            </details>
+
+              <div className="w-px h-4 bg-gray-700 mx-1"></div>
+              
+              {(userRole === 'ADMIN' || userRole === 'SUPER_ADMIN') && (
+                <Link href="/admin" className="flex items-center gap-1.5 group cursor-pointer bg-purple-950/40 border border-purple-500/30 hover:bg-purple-900/40 px-2.5 py-1 rounded-md transition-colors" title="Admin Panel">
+                  <div className="w-4 h-4 rounded-full bg-purple-600 flex items-center justify-center text-white text-[9px] font-bold shadow-sm">
+                    A
+                  </div>
+                  <span className="text-[11px] text-purple-300 group-hover:text-white transition-colors font-semibold hidden md:block">
+                    Admin Panel
+                  </span>
+                </Link>
+              )}
+
+              <details className="group relative">
+                <summary className="flex items-center gap-2 cursor-pointer hover:bg-[#292929] p-1.5 rounded-md transition-colors list-none [&::-webkit-details-marker]:hidden" title="Account and plan">
+                  <div className="w-6 h-6 rounded-full bg-[#292929] border border-neutral-600 flex items-center justify-center text-neutral-100 text-[11px] font-semibold">
+                    {(user.displayName || user.email || "U")[0].toUpperCase()}
+                  </div>
+                  <div className="flex flex-col text-left hidden md:block">
+                    <span className="text-[11px] text-gray-200 group-hover:text-white transition-colors font-medium max-w-[120px] truncate block leading-tight">
+                      {user.displayName || user.email?.split('@')[0] || "User"}
+                    </span>
+                    <span className="text-[9px] text-gray-400 uppercase tracking-wider block leading-tight">
+                      {plan === 'free' ? 'Free Plan' : `${plan} Plan`}
+                    </span>
+                  </div>
+                </summary>
+                <div className="absolute right-0 top-[calc(100%+8px)] z-[100] w-64 rounded-lg border border-neutral-700 bg-[#171717] p-3 shadow-2xl">
+                  <div className="border-b border-neutral-800 pb-3">
+                    <p className="truncate text-xs font-medium text-neutral-100">{user.displayName || user.email?.split('@')[0] || 'User'}</p>
+                    <p className="mt-0.5 truncate text-[10px] text-neutral-500">{user.email}</p>
+                  </div>
+                  <div className="flex items-center justify-between gap-3 py-3">
+                    <div>
+                      <p className="text-[10px] uppercase tracking-wider text-neutral-500">Current plan</p>
+                      <p className="mt-1 text-xs font-semibold capitalize text-neutral-200">{plan} Pack</p>
+                    </div>
+                    {plan !== 'free' && planExpiresAt ? (
+                      <span className="rounded border border-neutral-700 bg-[#202020] px-2 py-1 font-mono text-[10px] text-neutral-300">
+                        {(() => {
+                          const ms = Math.max(0, planExpiresAt.getTime() - Date.now());
+                          const d = Math.floor(ms / (24 * 3600 * 1000));
+                          const h = Math.floor((ms % (24 * 3600 * 1000)) / (3600 * 1000));
+                          const m = Math.floor((ms % (3600 * 1000)) / 60000);
+                          return d > 0 ? `${d}d ${h}h left` : h > 0 ? `${h}h ${m}m left` : `${m}m left`;
+                        })()}
+                      </span>
+                    ) : <span className="text-[10px] text-neutral-500">No expiry</span>}
+                  </div>
+                  <div className="flex gap-2 border-t border-neutral-800 pt-3">
+                    <Link href="/profile" className="flex-1 rounded border border-neutral-700 px-2 py-1.5 text-center text-[11px] text-neutral-300 transition-colors hover:bg-neutral-800 hover:text-white">
+                      My profile
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => { setIsQuotaModalDismissed(false); setIsUpgradeModalOpen(true); }}
+                      className="flex-1 rounded bg-neutral-200 px-2 py-1.5 text-[11px] font-medium text-black transition-colors hover:bg-white"
+                    >
+                      Upgrade plan
+                    </button>
+                  </div>
+                </div>
+              </details>
+
+              <button 
+                onClick={() => { router.push('/'); setTimeout(() => signOut(auth), 100); }}
+                className="text-[10px] text-gray-400 hover:text-red-400 transition-colors uppercase tracking-widest font-semibold px-1.5 hidden md:block cursor-pointer"
+                title="Logout"
+              >
+                Logout
+              </button>
+              <div className="w-px h-4 bg-gray-700 mx-1"></div>
+            </>
           )}
-          <Link href="/" title="Home" className="grid h-8 w-8 place-items-center rounded-full text-muted hover:bg-accent-soft hover:text-ink transition-colors">
-            <HomeIcon size={15} />
-          </Link>
         </div>
-      </motion.header>
+      </header>
 
       {/* Main Workspace */}
       <main className="flex-1 flex overflow-hidden relative">
-
+        
         {/* Left: Chat Pane */}
-        <AnimatePresence initial={false}>
         {isSidebarOpen && (
-          <motion.div
-            key="chat-pane"
-            initial={{ x: -40, opacity: 0 }}
-            animate={{ x: 0, opacity: 1 }}
-            exit={{ x: -40, opacity: 0 }}
-            transition={{ duration: 0.35, ease: [0.2, 0.7, 0.2, 1] }}
-            className="flex-shrink-0 bg-[var(--ide-panel)] flex flex-col relative z-10 border-r border-line"
+          <div 
+            className="flex-shrink-0 bg-[#111] flex flex-col relative z-10"
             style={{ width: `${sidebarWidth}px`, maxWidth: '85vw' }}
           >
             {/* Drag Handle (Touch & Mouse) */}
-            <div
-              className="group absolute -right-1 top-0 bottom-0 w-2 cursor-col-resize z-50 touch-none"
+            <div 
+              className="absolute right-0 top-0 bottom-0 w-2 hover:w-2.5 bg-gray-800/40 hover:bg-blue-500/50 cursor-col-resize z-50 transition-colors touch-none"
               onPointerDown={(e) => {
                 isDraggingSidebar.current = true;
                 document.body.style.cursor = 'col-resize';
@@ -833,14 +907,11 @@ export default function Home() {
                   e.currentTarget.setPointerCapture(e.pointerId);
                 } catch {}
               }}
-            >
-              <span className="absolute left-1/2 top-0 bottom-0 w-px -translate-x-1/2 bg-transparent transition-colors group-hover:bg-[var(--accent)]" />
-              <span className="absolute left-1/2 top-1/2 h-10 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--line-2)] opacity-0 transition-opacity group-hover:opacity-100" />
-            </div>
+            />
             <div className="flex-1 overflow-hidden">
               {workspaceReady && sessionId && <ChatBox
                 key={sessionId}
-                apiKeys={apiKeys}
+                apiKeys={apiKeys} 
                 model={selectedModel}
                 availableModels={availableModels}
                 onModelChange={setSelectedModel}
@@ -865,60 +936,54 @@ export default function Home() {
                 onOpenImplementationPlan={handleOpenImplementationPlan}
                 pendingPlanAction={pendingPlanAction}
                 onPlanActionConsumed={handlePlanActionConsumed}
-                onQuotaReached={() => {}}
-                isQuotaReached={false}
+                onQuotaReached={() => {
+                  setIsQuotaModalDismissed(false);
+                  setIsUpgradeModalOpen(true);
+                }}
+                isQuotaReached={totalTokens >= tokenLimit}
                 onMessagesChange={triggerAutoSave}
-                modelSelectorNode={<ModelSelector apiKey={apiKeys[0] || ''} selectedModel={selectedModel} onModelChange={setSelectedModel} onAvailableModelsChange={setAvailableModels} onUpgradeClick={() => {}} variant="minimal" />}
+                modelSelectorNode={<ModelSelector apiKey={apiKeys[0] || ''} selectedModel={selectedModel} onModelChange={setSelectedModel} onAvailableModelsChange={setAvailableModels} onUpgradeClick={() => setIsUpgradeModalOpen(true)} variant="minimal" />}
               />}
             </div>
-          </motion.div>
+          </div>
         )}
-        </AnimatePresence>
 
         {/* Center: Circuit Canvas & Tabs */}
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.6, delay: 0.25 }}
-          className="flex-1 flex flex-col relative bg-[var(--ide-bg)] overflow-hidden"
-        >
-          {/* Tab Bar */}
-          <div className="h-10 bg-[var(--ide-panel)] border-b border-line flex items-center justify-between gap-2 px-2 overflow-x-auto select-none relative flex-shrink-0 touch-pan-x scrollbar-none">
-            <div className="flex items-center gap-1">
-              {workspace.tabs.map(tab => {
-                const isActiveTab = workspace.activeTabId === tab.id;
-                return (
-                  <div
-                    key={tab.id}
-                    onClick={() => setWorkspace(s => ({ ...s, activeTabId: tab.id }))}
-                    className={`group relative flex h-7 items-center gap-2 rounded-full px-3.5 cursor-pointer text-[12px] font-tech tracking-wide transition-colors select-none whitespace-nowrap ${
-                      isActiveTab
-                        ? 'bg-surface text-ink border border-line-2'
-                        : 'text-muted border border-transparent hover:text-ink hover:bg-surface/60'
-                    }`}
-                  >
-                    <span className={`h-1.5 w-1.5 rounded-full ${isActiveTab ? 'bg-accent' : 'bg-line-2'}`} style={isActiveTab ? { boxShadow: '0 0 8px var(--glow)' } : undefined} />
-                    {tab.name}
-
-                    {/* Merge the branch into the previous circuit tab while preserving both histories. */}
-                    {isActiveTab && tab.id !== 'main' && tab.kind !== 'plan' && tab.data && (
-                      <button
-                        title="Merge into the previous circuit tab"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setWorkspace(prev => mergeWorkspaceTabIntoPrevious(prev, tab.id));
-                        }}
-                        className="ml-1 flex items-center gap-1 rounded-full bg-accent-soft px-2 py-0.5 text-[10px] text-accent hover:bg-accent hover:text-accent-ink transition-colors cursor-pointer"
-                      >
-                        <GitMerge size={10} /> Merge
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-
+        <div className="flex-1 flex flex-col relative bg-[#0a0a0a] overflow-hidden">
+          {/* Tab Bar with Actions */}
+          <div className="h-9 sm:h-8 bg-[#111] border-b border-[#2b2b2b] flex items-stretch justify-between pl-0 overflow-x-auto select-none relative flex-shrink-0 touch-pan-x">
+            {/* Left: Tabs */}
+            <div className="flex items-stretch gap-0">
+              {workspace.tabs.map(tab => (
+                <div 
+                  key={tab.id} 
+                  onClick={() => setWorkspace(s => ({ ...s, activeTabId: tab.id }))}
+                  className={`group flex items-center gap-2 px-3 sm:px-4 rounded-t-md cursor-pointer text-xs transition-colors border-t border-l border-r select-none ${
+                    workspace.activeTabId === tab.id 
+                      ? 'bg-[#0a0a0a] text-gray-100 border-[#2b2b2b] font-medium relative top-[1px] border-b-[#0a0a0a]' 
+                      : 'bg-[#111] text-gray-500 border-transparent border-b-[#2b2b2b] hover:bg-[#1a1a1a] hover:text-gray-300'
+                  }`}
+                >
+                  {tab.name}
+                  
+                  {/* Merge the branch into the previous circuit tab while preserving both histories. */}
+                  {workspace.activeTabId === tab.id && tab.id !== 'main' && tab.kind !== 'plan' && tab.data && (
+                    <button 
+                      title="Merge into the previous circuit tab"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setWorkspace(prev => mergeWorkspaceTabIntoPrevious(prev, tab.id));
+                      }}
+                      className="ml-2 text-gray-400 hover:text-gray-200 bg-gray-800 hover:bg-gray-700 rounded px-1.5 py-0.5 text-[10px] transition-colors"
+                    >
+                      Merge
+                    </button>
+                  )}
+                </div>
+              ))}
+              
               {/* Add Tab Button */}
-              <button
+              <button 
                 onClick={() => {
                   const newId = `sub-${Date.now()}`;
                   setWorkspace(prev => ({
@@ -926,15 +991,16 @@ export default function Home() {
                     activeTabId: newId
                   }));
                 }}
-                className="grid h-7 w-7 place-items-center rounded-full text-muted hover:bg-accent-soft hover:text-accent transition-colors cursor-pointer"
-                title="New module tab"
+                className="ml-1 my-1 px-2 rounded bg-transparent text-gray-500 hover:bg-[#1a1a1a] hover:text-gray-300 transition-colors flex items-center justify-center border border-transparent hover:border-gray-700"
+                title="New Module Tab"
               >
-                <Plus size={14} />
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M12 5v14M5 12h14"/></svg>
               </button>
             </div>
-            <span className="hidden lg:block ow-label text-faint pr-2">Main canvas</span>
-          </div>
 
+            
+          </div>
+          
           <div className="flex-1 relative overflow-hidden">
             {activeTab.kind === 'plan' && activeTab.plan ? (
               <div className="h-full overflow-y-auto p-5 md:p-8">
@@ -963,26 +1029,26 @@ export default function Home() {
               </div>
             ) : (
               <CircuitCanvas
-                key={sessionId}
-                data={circuitData}
-                currentStep={currentStep}
-                allTabs={allTabs}
-                projectMemory={projectMemory}
-                sessionId={sessionId}
-                workspaceTabId={activeTab.id}
-                onStepChange={handleStepChange}
-                apiKeys={apiKeys}
-                model={selectedModel}
-                onUpdateCircuit={handleCircuitUpdate}
-                onCompileRequest={(code) => {
-                  setGeneratedCode(code);
-                  setIsTerminalOpen(false);
-                  setIsFlashOpen(true);
-                }}
-              />
+    key={sessionId}
+    data={circuitData}
+    currentStep={currentStep}
+    allTabs={allTabs}
+    projectMemory={projectMemory}
+    sessionId={sessionId}
+    workspaceTabId={activeTab.id}
+    onStepChange={handleStepChange}
+    apiKeys={apiKeys}
+    model={selectedModel}
+    onUpdateCircuit={handleCircuitUpdate}
+    onCompileRequest={(code) => {
+      setGeneratedCode(code);
+      setIsTerminalOpen(false);
+      setIsFlashOpen(true);
+    }}
+  />
             )}
           </div>
-        </motion.div>
+        </div>
 
         {/* Hardware terminal drawer: scan the USB bridge and show board/port controls. */}
         <AnimatePresence>
@@ -990,7 +1056,7 @@ export default function Home() {
             <FlashPanel
               key="hardware-console"
               code={generatedCode}
-              left={isSidebarOpen ? sidebarWidth : 0}
+              left={sidebarWidth}
               onClose={() => setIsFlashOpen(false)}
               onRequestBridgeSetup={terminalStatus === 'connected' ? handleRequestBridgeSetup : undefined}
               bridgeSetupRunning={bridgeSetupRunning}
@@ -1001,29 +1067,29 @@ export default function Home() {
         {/* Right/Bottom: Sliding Terminal Drawer */}
         <AnimatePresence>
           {hasOpenedTerminal && (
-            <motion.div
+            <motion.div 
               initial={{ y: '100%', opacity: 0 }}
               animate={isTerminalOpen ? { y: 0, opacity: 1 } : { y: '100%', opacity: 0 }}
               transition={{ type: "spring", bounce: 0, duration: 0.4 }}
-              style={{ left: isSidebarOpen ? sidebarWidth : 0, pointerEvents: isTerminalOpen ? 'auto' : 'none' }}
+              style={{ left: sidebarWidth, pointerEvents: isTerminalOpen ? 'auto' : 'none' }}
               aria-hidden={!isTerminalOpen}
-              className="absolute bottom-0 right-0 z-40 flex h-[36vh] min-h-[220px] max-h-[380px] flex-col overflow-hidden rounded-tl-2xl border-l border-t border-line-2 bg-[#0d0f12] shadow-2xl"
+              className="absolute bottom-0 right-0 z-40 flex h-[36vh] min-h-[220px] max-h-[380px] flex-col overflow-hidden border-l border-t border-gray-700/80 bg-[#111214] shadow-2xl"
             >
-              <div className="h-10 shrink-0 border-b border-white/10 bg-[#14171c] flex items-center justify-between px-3">
+              <div className="h-9 shrink-0 border-b border-gray-800 bg-[#1b1c1f] flex items-center justify-between px-3">
                 <div className="flex min-w-0 items-center gap-2 text-[11px]">
-                  <TerminalSquare size={14} className="text-[var(--accent)]" />
-                  <span className="font-tech tracking-wide text-[#e6e8ee]">Terminal</span>
-                  <span className="h-3 w-px bg-white/15" />
+                  <TerminalSquare size={14} className="text-gray-400" />
+                  <span className="font-medium text-gray-200">Terminal</span>
+                  <span className="h-3 w-px bg-gray-700" />
                   <span className={`h-1.5 w-1.5 rounded-full ${terminalStatus === 'connected' ? 'bg-emerald-500' : terminalStatus === 'connecting' ? 'bg-amber-500 animate-pulse' : 'bg-red-500'}`} />
-                  <span className="flex items-center gap-1.5 truncate font-mono text-[#8b93a1]">
+                  <span className="flex items-center gap-1.5 truncate text-gray-400">
                     {terminalStatus === 'connected' ? 'Local PowerShell' : terminalStatus === 'connecting' ? 'Connecting...' : terminalStatus === 'unavailable' ? 'Local terminal unavailable' : 'Reconnecting...'}
                   </span>
                 </div>
-                <div className="flex items-center gap-1 text-[#8b93a1]">
+                <div className="flex items-center gap-1">
                   <button
                     type="button"
                     onClick={() => terminalRef.current?.reconnect()}
-                    className="rounded-md p-1.5 transition-colors hover:bg-white/10 hover:text-white cursor-pointer"
+                    className="rounded p-1.5 text-gray-500 transition-colors hover:bg-gray-800 hover:text-gray-200"
                     title="Retry local terminal connection"
                     aria-label="Retry local terminal connection"
                   >
@@ -1032,14 +1098,14 @@ export default function Home() {
                   <button
                     type="button"
                     onClick={() => terminalRef.current?.clear()}
-                    className="rounded-md p-1.5 transition-colors hover:bg-white/10 hover:text-white cursor-pointer"
+                    className="rounded p-1.5 text-gray-500 transition-colors hover:bg-gray-800 hover:text-gray-200"
                     title="Clear terminal output"
                     aria-label="Clear terminal output"
                   >
                     <Trash2 size={13} />
                   </button>
-                  <button type="button" onClick={() => setIsTerminalOpen(false)} className="rounded-md p-1.5 transition-colors hover:bg-white/10 hover:text-white cursor-pointer" title="Close terminal" aria-label="Close terminal">
-                    <X size={14} />
+                  <button type="button" onClick={() => setIsTerminalOpen(false)} className="rounded p-1.5 text-gray-500 transition-colors hover:bg-gray-800 hover:text-white" title="Close terminal" aria-label="Close terminal">
+                  <X size={14} />
                   </button>
                 </div>
               </div>
@@ -1049,6 +1115,53 @@ export default function Home() {
             </motion.div>
           )}
         </AnimatePresence>
+
+        {/* In-IDE Upgrade & Payment Modal */}
+        <UpgradeModal
+          isOpen={isUpgradeModalOpen || (totalTokens >= tokenLimit && !isQuotaModalDismissed)}
+          onClose={() => {
+            setIsUpgradeModalOpen(false);
+            setIsQuotaModalDismissed(true);
+          }}
+          reason={totalTokens >= tokenLimit ? `You have exceeded your ${tokenLimit / 1000}k tokens limit. Upgrade to continue building and simulating.` : undefined}
+        />
+
+
+        {/* Quota notification */}
+        {totalTokens >= tokenLimit && (
+          <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end gap-2 pointer-events-auto select-none">
+            <div className="bg-[#0b0b0b]/95 border border-neutral-700 shadow-2xl rounded-2xl p-3.5 max-w-sm backdrop-blur-md text-white animate-in fade-in slide-in-from-bottom-3 duration-300">
+              <div className="flex items-start gap-3">
+                <div className="w-8 h-8 rounded-xl bg-neutral-900 border border-neutral-700 flex items-center justify-center flex-shrink-0 text-neutral-300">
+                  <AlertCircle size={18} className="animate-pulse" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-xs tracking-wide text-neutral-200 uppercase">Quota Exceeded</span>
+                    <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-neutral-900 text-neutral-300 border border-neutral-700">
+                      Resets in {resetCountdown} (12:00 AM)
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-gray-300 mt-1 leading-snug">
+                    Used <span className="font-bold text-white">{totalTokens.toLocaleString()}</span> / {tokenLimit.toLocaleString()} tokens for your {plan.toUpperCase()} plan.
+                  </p>
+                  <div className="mt-2.5 flex items-center gap-2">
+                    <button
+                      onClick={() => {
+                        setIsQuotaModalDismissed(false);
+                        setIsUpgradeModalOpen(true);
+                      }}
+                      className="w-full bg-neutral-200 hover:bg-white text-black font-semibold text-xs py-1.5 px-3 rounded-lg flex items-center justify-center gap-1.5 transition-colors active:scale-95 cursor-pointer"
+                    >
+                      <Zap size={13} className="fill-neutral-700" />
+                      Upgrade Plan (₹39 - ₹169)
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* USB Auto-Detect: background polling + notification toast */}
         <UsbAutoDetect

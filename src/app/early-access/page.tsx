@@ -139,7 +139,7 @@ export default function EarlyAccessPage() {
           </div>
           <h1 className="text-2xl font-bold text-white mb-3">Invitation Required</h1>
           <p className="text-gray-400 mb-8 leading-relaxed">
-            The Openwell Early Access program is currently invite-only. 
+            The Kaktus Early Access program is currently invite-only. 
             Super Admins can grant access to selected members.
           </p>
           <Link
@@ -164,7 +164,7 @@ export default function EarlyAccessPage() {
             <div className="w-8 h-8 rounded bg-gradient-to-br from-green-400 to-green-600 flex items-center justify-center shadow-[0_0_15px_rgba(74,222,128,0.3)]">
               <Beaker className="w-4 h-4 text-[#0a0a0a]" />
             </div>
-            <span className="font-bold text-white tracking-wide">Openwell Early Access</span>
+            <span className="font-bold text-white tracking-wide">Kaktus Early Access</span>
           </div>
           <Link href="/ide" className="text-sm text-gray-400 hover:text-white transition-colors flex items-center gap-2">
             <ArrowLeft size={14} /> Back to IDE
@@ -187,7 +187,7 @@ export default function EarlyAccessPage() {
               Build with what's next.
             </h1>
             <p className="text-lg text-gray-400 mb-8 leading-relaxed">
-              Test upcoming hardware tools before everyone else. Your feedback directly shapes the future of Openwell. Currently exploring {features.length} beta features.
+              Test upcoming hardware tools before everyone else. Your feedback directly shapes the future of Kaktus. Currently exploring {features.length} beta features.
             </p>
             <a href="#releases" className="inline-flex items-center gap-2 bg-white text-black hover:bg-gray-200 font-semibold px-6 py-3 rounded-xl transition-colors">
               View What's New <ArrowLeft size={16} className="rotate-180" />
@@ -387,7 +387,7 @@ export default function EarlyAccessPage() {
                       initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }}
                       className="text-xs text-green-400 flex items-center justify-center gap-1.5 mt-2"
                     >
-                      <CheckCircle2 size={14} /> Thank you for shaping Openwell!
+                      <CheckCircle2 size={14} /> Thank you for shaping Kaktus!
                     </motion.div>
                   )}
                 </AnimatePresence>
