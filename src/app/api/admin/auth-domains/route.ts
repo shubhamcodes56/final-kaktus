@@ -6,6 +6,7 @@ import { requireAdmin, handleAuthError } from '@/lib/server/auth';
 
 const REQUIRED_DOMAINS = [
   'localhost',
+  'openwell-ide.vercel.app',
   'final-kaktus.vercel.app',
   'final-kaktus-hello-4da5.vercel.app',
   'final-kaktus-git-main-hello-4da5.vercel.app',
@@ -61,7 +62,7 @@ async function handleAuthorizeDomains(request: Request) {
         error: `Firebase rejected the authorized-domain request (HTTP ${getConfigRes.status}).`,
         manualStepNeeded: true,
         consoleUrl: `https://console.firebase.google.com/project/${projectId}/authentication/settings`,
-        instructions: 'Please open Firebase Console -> Authentication -> Settings -> Authorized Domains -> Add "final-kaktus.vercel.app"',
+        instructions: 'Please open Firebase Console -> Authentication -> Settings -> Authorized Domains -> Add "openwell-ide.vercel.app"',
       }, { status: getConfigRes.status });
     }
 

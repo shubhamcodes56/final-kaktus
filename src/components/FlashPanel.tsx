@@ -1565,7 +1565,7 @@ export function FlashPanel({ code, left = 0, onClose, onRequestBridgeSetup, brid
                 <div className="mt-3 rounded border border-amber-500/30 bg-amber-500/10 p-3 text-[11px] text-amber-200 leading-relaxed">
                   <div className="font-semibold text-amber-300 mb-1">Granting local access in Google Chrome / Microsoft Edge:</div>
                   <ol className="list-decimal list-inside space-y-1 text-amber-200/90">
-                    <li>Click the <strong>tune / sliders icon</strong> (or lock icon) on the left of the address bar next to <code className="rounded bg-black/60 px-1 py-0.5 font-mono text-amber-300">final-kaktus.vercel.app</code>.</li>
+                    <li>Click the <strong>tune / sliders icon</strong> (or lock icon) on the left of the address bar next to <code className="rounded bg-black/60 px-1 py-0.5 font-mono text-amber-300">{typeof window !== 'undefined' ? window.location.host : 'openwell-ide.vercel.app'}</code>.</li>
                     <li>Look for <strong>Apps on device</strong> (or open <strong>Site settings</strong> &gt; <strong>Local network access</strong>).</li>
                     <li>Change the setting from <em>Block</em> to <strong>Allow</strong>.</li>
                     <li>Ensure the bridge is running locally with <code className="rounded bg-black/60 px-1 py-0.5 font-mono text-amber-300">npm run hardware:bridge</code>, then click <strong>Retry connection</strong> above.</li>
@@ -1577,7 +1577,7 @@ export function FlashPanel({ code, left = 0, onClose, onRequestBridgeSetup, brid
                 <div className="mt-3 rounded border border-red-500/30 bg-red-500/10 p-3 text-[11px] text-red-200 leading-relaxed">
                   <div className="font-semibold text-red-300 mb-1">Origin Not Authorized:</div>
                   <p>The local bridge is running, but rejected requests from this domain for security.</p>
-                  <p className="mt-1">Add <code className="rounded bg-black/60 px-1 py-0.5 font-mono text-red-300">https://final-kaktus.vercel.app</code> to <code className="rounded bg-black/60 px-1 py-0.5 font-mono text-red-300">KAKTUS_WEB_ORIGINS</code> in your <code className="rounded bg-black/60 px-1 py-0.5 font-mono text-red-300">.env.local</code> file and restart the bridge.</p>
+                  <p className="mt-1">Add <code className="rounded bg-black/60 px-1 py-0.5 font-mono text-red-300">{typeof window !== 'undefined' ? window.location.origin : 'https://openwell-ide.vercel.app'}</code> to <code className="rounded bg-black/60 px-1 py-0.5 font-mono text-red-300">KAKTUS_WEB_ORIGINS</code> in your <code className="rounded bg-black/60 px-1 py-0.5 font-mono text-red-300">.env.local</code> file and restart the bridge.</p>
                 </div>
               )}
 

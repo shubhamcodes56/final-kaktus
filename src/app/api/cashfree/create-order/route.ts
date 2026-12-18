@@ -6,14 +6,14 @@ import { db } from '@/lib/server/firebase-admin';
 import { PLANS } from '@/lib/server/plans';
 import { checkSharedRateLimit, rateLimitExceededResponse } from '@/lib/server/rate-limiter';
 
-const DEFAULT_APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://final-kaktus.vercel.app';
+const DEFAULT_APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://openwell-ide.vercel.app';
 
 function resolveReturnBaseUrl(request: Request, isProd: boolean): string {
   const origin = request.headers.get('origin') || '';
   if (isProd) {
     if (origin.startsWith('https://')) return origin;
     if (DEFAULT_APP_URL.startsWith('https://')) return DEFAULT_APP_URL;
-    return 'https://final-kaktus.vercel.app';
+    return 'https://openwell-ide.vercel.app';
   }
   if (origin.startsWith('https://') || origin.startsWith('http://')) return origin;
   return DEFAULT_APP_URL;
