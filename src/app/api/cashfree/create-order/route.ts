@@ -6,7 +6,18 @@ import { db } from '@/lib/server/firebase-admin';
 import { PLANS } from '@/lib/server/plans';
 import { checkSharedRateLimit, rateLimitExceededResponse } from '@/lib/server/rate-limiter';
 
-const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://yc-drab.vercel.app';
+const DEFAULT_APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://final-kaktus.vercel.app';
+
+function resolveReturnBaseUrl(request: Request, isProd: boolean): string {
+  const origin = request.headers.get('origin') || '';
+  if (isProd) {
+    if (origin.startsWith('https://')) return origin;
+    if (DEFAULT_APP_URL.startsWith('https://')) return DEFAULT_APP_URL;
+    return 'https://final-kaktus.vercel.app';
+  }
+  if (origin.startsWith('https://') || origin.startsWith('http://')) return origin;
+  return DEFAULT_APP_URL;
+}
 
 export async function POST(request: Request) {
   try {
@@ -48,6 +59,7 @@ export async function POST(request: Request) {
     });
 
     const isProd = process.env.CASHFREE_ENV === 'PRODUCTION';
+    const appUrl = resolveReturnBaseUrl(request, isProd);
     const endpoint = isProd ? 'https://api.cashfree.com/pg/orders' : 'https://sandbox.cashfree.com/pg/orders';
     let response: Response;
     try {
@@ -69,7 +81,7 @@ export async function POST(request: Request) {
             customer_phone: customerPhone,
           },
           order_meta: {
-            return_url: `${APP_URL}/verify-payment?order_id={order_id}&plan_id=${encodeURIComponent(plan.id)}`,
+            return_url: `${appUrl}/verify-payment?order_id={order_id}&plan_id=${encodeURIComponent(plan.id)}`,
           },
         }),
         signal: AbortSignal.timeout(15_000),
@@ -81,11 +93,18 @@ export async function POST(request: Request) {
     const data = await response.json().catch(() => ({}));
     if (!response.ok || typeof data.payment_session_id !== 'string') {
       await paymentRef.set({ status: 'checkout_failed' }, { merge: true });
-      console.error('[Cashfree] Create order rejected:', response.status);
-      return Response.json({ error: 'Payment provider could not create the checkout session.' }, { status: 502 });
+      console.error('[Cashfree] Create order rejected:', response.status, data?.message || '');
+      return Response.json(
+        { error: typeof data?.message === 'string' && data.message ? data.message : 'Payment provider could not create the checkout session.' },
+        { status: 502 },
+      );
     }
 
-    return Response.json({ payment_session_id: data.payment_session_id, order_id: orderId }, {
+    return Response.json({
+      payment_session_id: data.payment_session_id,
+      order_id: orderId,
+      mode: isProd ? 'production' : 'sandbox',
+    }, {
       headers: { 'Cache-Control': 'no-store' },
     });
   } catch (error) {

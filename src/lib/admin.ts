@@ -67,7 +67,7 @@ export const getApiPool = async (): Promise<ApiKeyData[]> => {
   return [
     {
       key: 'server_managed',
-      label: 'Kaktus Managed Cloud Gemini',
+      label: 'Openwell Managed Cloud Gemini',
       status: 'active',
       addedAt: new Date().toISOString(),
     },

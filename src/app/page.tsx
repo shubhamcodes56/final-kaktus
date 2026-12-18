@@ -13,6 +13,7 @@ import { signOut } from 'firebase/auth';
 
 import { PricingSection } from '@/components/PricingSection';
 import { useAuth } from '@/components/AuthProvider';
+import { OpenwellMark } from '@/components/brand/Logo';
 
 const HeroCanvas = dynamic(() => import('@/components/HeroCanvas'), { ssr: false });
 
@@ -73,22 +74,9 @@ export default function LandingPage() {
       {/* Navbar */}
       <header className="fixed top-0 left-0 right-0 h-20 flex items-center justify-between px-6 md:px-12 z-50 bg-white/90 backdrop-blur-md border-b border-gray-100">
         <div className="flex items-center gap-3">
-          <Link href="/" className="flex items-center gap-2">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-              <defs>
-                <linearGradient id="logoGrad" x1="0" y1="24" x2="24" y2="0" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stopColor="#eab308" />
-                  <stop offset="50%" stopColor="#22c55e" />
-                  <stop offset="100%" stopColor="#f97316" />
-                </linearGradient>
-              </defs>
-              <g stroke="url(#logoGrad)">
-                <path d="M12 22V4" />
-                <path d="M12 14H9a2 2 0 0 1-2-2V8" />
-                <path d="M12 10h3a2 2 0 0 0 2-2V5" />
-              </g>
-            </svg>
-            <span className="font-semibold text-lg tracking-tight">Kaktus</span>
+          <Link href="/" className="flex items-center gap-2.5">
+            <OpenwellMark className="w-6 h-6 text-[#111]" />
+            <span className="font-semibold text-lg tracking-tight">Openwell</span>
           </Link>
 
           {user && (
@@ -129,15 +117,9 @@ export default function LandingPage() {
 
         {/* Hero Content */}
         <div className="relative z-10 flex flex-col items-center max-w-5xl px-6 mt-10">
-          <div className="flex items-center gap-2 mb-6">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-              <g stroke="url(#logoGrad)">
-                <path d="M12 22V4" />
-                <path d="M12 14H9a2 2 0 0 1-2-2V8" />
-                <path d="M12 10h3a2 2 0 0 0 2-2V5" />
-              </g>
-            </svg>
-            <span className="font-semibold text-xl">Kaktus</span>
+          <div className="flex items-center gap-2.5 mb-6">
+            <OpenwellMark className="w-6 h-6 text-[#111]" />
+            <span className="font-semibold text-xl">Openwell</span>
           </div>
           
           <TypingText 
@@ -175,7 +157,7 @@ export default function LandingPage() {
 
         <div className="text-center px-4">
           <TypingText 
-            text="Kaktus is our intelligent hardware engineering platform, allowing anyone to design, wire, and build in the AI-first era." 
+            text="Openwell is our intelligent hardware engineering platform, allowing anyone to design, wire, and build in the AI-first era." 
             delaySpeed={0.08}
             className="text-4xl md:text-5xl font-medium text-[#111] leading-tight flex flex-wrap gap-x-3 gap-y-2 justify-center max-w-4xl mx-auto"
           />
@@ -191,7 +173,7 @@ export default function LandingPage() {
             </h2>
             
             <p className="text-lg md:text-xl text-gray-500 leading-relaxed mb-8 max-w-xl">
-              Describe the device or subsystem you want to build. Kaktus auto-resolves pin assignments, verifies electrical constraints, and compiles production C++ directly to your hardware.
+              Describe the device or subsystem you want to build. Openwell auto-resolves pin assignments, verifies electrical constraints, and compiles production C++ directly to your hardware.
             </p>
 
             <div className="grid grid-cols-2 gap-y-4 gap-x-8 mb-10 pt-6 border-t border-gray-100 max-w-lg">
@@ -238,7 +220,7 @@ export default function LandingPage() {
             <div className="relative w-full max-w-lg rounded-2xl overflow-hidden border border-gray-800/80 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.35)] bg-[#0d0f14] transition-all duration-300 hover:scale-[1.01] group">
               <img 
                 src="/images/kaktus-agent-dark.jpg" 
-                alt="Kaktus Hardware Copilot Interface" 
+                alt="Openwell Hardware Copilot Interface" 
                 className="w-full h-auto object-contain block select-none"
                 loading="lazy"
               />
@@ -253,7 +235,7 @@ export default function LandingPage() {
             {/* Ambient Background Glow matching Logo colors (Green, Yellow, Orange) */}
             <div className="absolute -inset-4 md:-inset-8 bg-gradient-to-tr from-emerald-500/20 via-yellow-500/15 to-orange-500/15 rounded-[3rem] blur-3xl opacity-75 pointer-events-none"></div>
 
-            {/* Kaktus IDE Canvas Window Wrapper */}
+            {/* Openwell IDE Canvas Window Wrapper */}
             <div className="relative w-full max-w-lg rounded-2xl md:rounded-3xl overflow-hidden border border-neutral-800/90 shadow-[0_25px_60px_-15px_rgba(0,0,0,0.45)] bg-[#101216] group transition-all duration-300 hover:scale-[1.01]">
               {/* IDE Window Title Bar */}
               <div className="h-10 px-4 bg-[#14161b] border-b border-neutral-800/90 flex items-center justify-between select-none">
@@ -267,7 +249,7 @@ export default function LandingPage() {
                   {/* Active Tab */}
                   <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#1c1f26] border border-neutral-700/60 text-[11px] font-mono text-neutral-200">
                     <CircuitBoard className="w-3.5 h-3.5 text-emerald-400" />
-                    <span>circuit-simulation.kaktus</span>
+                    <span>circuit-simulation.openwell</span>
                   </div>
                 </div>
 
@@ -393,7 +375,7 @@ export default function LandingPage() {
             Ready to build?
           </h2>
           <p className="text-xl text-gray-500 mb-12">
-            Join the physical-first era. Enter the workspace and let Kaktus turn your ideas into reality.
+            Join the physical-first era. Enter the workspace and let Openwell turn your ideas into reality.
           </p>
           <Link 
             href="/ide"
@@ -412,15 +394,9 @@ export default function LandingPage() {
       <footer className="w-full bg-white border-t border-gray-100 pt-16 pb-8 px-6 md:px-12">
         <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-12 mb-12">
           <div className="col-span-1 md:col-span-2">
-            <Link href="/" className="flex items-center gap-2 mb-4">
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-                <g stroke="url(#logoGrad)">
-                  <path d="M12 22V4" />
-                  <path d="M12 14H9a2 2 0 0 1-2-2V8" />
-                  <path d="M12 10h3a2 2 0 0 0 2-2V5" />
-                </g>
-              </svg>
-              <span className="font-semibold text-xl tracking-tight text-black">Kaktus</span>
+            <Link href="/" className="flex items-center gap-2.5 mb-4">
+              <OpenwellMark className="w-6 h-6 text-[#111]" />
+              <span className="font-semibold text-xl tracking-tight text-black">Openwell</span>
             </Link>
             <p className="text-gray-500 max-w-sm mb-6 leading-relaxed">
               The intelligent hardware engineering platform. Design, wire, and build in the AI-first era.
@@ -448,7 +424,7 @@ export default function LandingPage() {
                   rel="noopener noreferrer" 
                   className="hover:text-black transition-colors"
                 >
-                  Instagram (@kaktus__k)
+                  Instagram
                 </a>
               </li>
             </ul>
@@ -456,7 +432,7 @@ export default function LandingPage() {
         </div>
         
         <div className="max-w-7xl mx-auto pt-8 border-t border-gray-100 flex flex-col md:flex-row items-center justify-between gap-4 text-sm text-gray-400">
-          <p>© {new Date().getFullYear()} Kaktus. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} Openwell. All rights reserved.</p>
           <div className="flex gap-4">
             <p>Made with ❤️ for Hardware Engineers</p>
           </div>

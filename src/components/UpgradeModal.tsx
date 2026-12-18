@@ -1,11 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, CheckCircle2, ShieldCheck, ArrowRight, QrCode, Sparkles, Zap, Loader2 } from 'lucide-react';
+import { X, CheckCircle2, ShieldCheck, ArrowRight, QrCode, Sparkles, Loader2 } from 'lucide-react';
 import { useAuth } from './AuthProvider';
 import { useRouter } from 'next/navigation';
 import { getAdminPaymentSettings, submitPaymentVerification } from '@/lib/payments';
+import { toast } from 'sonner';
+import { preloadCashfreeSdk, startCashfreeCheckout } from '@/lib/cashfree-client';
 
 export interface UpgradeModalProps {
   isOpen: boolean;
@@ -74,37 +76,32 @@ export function UpgradeModal({ isOpen, onClose, reason }: UpgradeModalProps) {
   const [isSubmittingUtr, setIsSubmittingUtr] = useState(false);
   const [utrSuccess, setUtrSuccess] = useState(false);
   const [upiSettings, setUpiSettings] = useState<{ upiId: string; upiQrUrl: string }>({ upiId: '', upiQrUrl: '' });
-  const [isActivatingInstant, setIsActivatingInstant] = useState(false);
+  const [payingPlanId, setPayingPlanId] = useState<string | null>(null);
+  const [checkoutError, setCheckoutError] = useState('');
 
-  // User click on card or button -> redirect directly to the main landing page pricing section
-  const handleSelectPlan = (plan: PlanInfo) => {
-    onClose();
-    if (typeof window !== 'undefined') {
-      window.location.href = '/#pricing';
-    } else {
-      router.push('/#pricing');
+  useEffect(() => {
+    if (isOpen) {
+      preloadCashfreeSdk().catch(console.error);
     }
-  };
+  }, [isOpen]);
 
-  const handleInstantUnlock = async (e: React.MouseEvent, plan: PlanInfo) => {
-    e.stopPropagation();
-    setIsActivatingInstant(true);
+  const handleSelectPlan = async (plan: PlanInfo) => {
+    if (!user) {
+      onClose();
+      router.push('/login?redirect=' + encodeURIComponent('/ide'));
+      return;
+    }
+
+    setPayingPlanId(plan.id);
+    setCheckoutError('');
     try {
-      const res = await fetch('/api/user/plan', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ plan: plan.id }),
-      });
-      if (res.ok) {
-        onClose();
-        window.location.reload();
-      } else {
-        window.location.href = '/#pricing';
-      }
-    } catch {
-      window.location.href = '/#pricing';
+      await startCashfreeCheckout({ user, planId: plan.id });
+    } catch (err: any) {
+      const message = typeof err === 'string' ? err : (err?.message || 'Could not open Cashfree checkout.');
+      setCheckoutError(message);
+      toast.error(message);
     } finally {
-      setIsActivatingInstant(false);
+      setPayingPlanId(null);
     }
   };
 
@@ -205,7 +202,13 @@ export function UpgradeModal({ isOpen, onClose, reason }: UpgradeModalProps) {
 
           {/* Tab 1: Industry-level Black / Grey / White Plan Cards */}
           {activeTab === 'plans' && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-2">
+            <>
+              {checkoutError && (
+                <div className="mb-4 rounded-xl border border-red-500/30 bg-red-950/40 px-4 py-3 text-xs text-red-200 text-center">
+                  {checkoutError}
+                </div>
+              )}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-2">
               {UPGRADE_PLANS.map((p) => {
                 const isCurrent = currentPlan?.toLowerCase() === p.id;
                 const isBooster = p.id === 'booster';
@@ -259,32 +262,31 @@ export function UpgradeModal({ isOpen, onClose, reason }: UpgradeModalProps) {
                     <div className="flex flex-col gap-2 mt-auto">
                       <button
                         type="button"
+                        disabled={payingPlanId !== null}
                         onClick={(e) => {
                           e.stopPropagation();
-                          handleSelectPlan(p);
+                          void handleSelectPlan(p);
                         }}
-                        className="w-full py-3 px-4 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer shadow-sm bg-white hover:bg-zinc-200 text-black hover:scale-[1.01] active:scale-[0.99]"
+                        className="w-full py-3 px-4 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer shadow-sm bg-white hover:bg-zinc-200 text-black hover:scale-[1.01] active:scale-[0.99] disabled:opacity-70"
                       >
-                        <span>Pay ₹{p.price} Now</span>
-                        <ArrowRight size={13} />
-                      </button>
-
-                      {/* Instant test unlock button */}
-                      <button
-                        type="button"
-                        onClick={(e) => handleInstantUnlock(e, p)}
-                        disabled={isActivatingInstant}
-                        className="w-full py-1.5 px-3 rounded-lg text-[11px] font-medium text-zinc-500 hover:text-zinc-300 hover:bg-zinc-800/40 transition-colors flex items-center justify-center gap-1 cursor-pointer"
-                        title={`Directly activate plan (${p.id === 'pro' ? '1 month' : p.id === 'booster' ? '2 weeks' : '1 week'})`}
-                      >
-                        <Zap size={11} className="text-zinc-400" />
-                        <span>Instant Test Unlock</span>
+                        {payingPlanId === p.id ? (
+                          <>
+                            <Loader2 size={13} className="animate-spin" />
+                            <span>Opening Cashfree...</span>
+                          </>
+                        ) : (
+                          <>
+                            <span>Pay ₹{p.price} Now</span>
+                            <ArrowRight size={13} />
+                          </>
+                        )}
                       </button>
                     </div>
                   </div>
                 );
               })}
             </div>
+            </>
           )}
 
           {/* Tab 2: Manual UPI QR / UTR Claim (Clean Monochrome) */}
@@ -305,7 +307,7 @@ export function UpgradeModal({ isOpen, onClose, reason }: UpgradeModalProps) {
                   </div>
                 )}
                 <div className="text-xs text-zinc-200 font-mono font-semibold">
-                  {upiSettings.upiId || 'kaktus@upi'}
+                  {upiSettings.upiId || 'openwell@upi'}
                 </div>
                 <div className="text-[10px] text-zinc-500 mt-1">Official UPI ID</div>
               </div>

@@ -321,7 +321,7 @@ export function FlashPanel({ code, left = 0, onClose, onRequestBridgeSetup, brid
             window.localStorage.setItem('kaktus.hardwareBridgeId', paired.id);
             setPairedBridgeId(paired.id);
             setPairedBridgeAgentVersion(paired.agentVersion || '');
-            setCloudSetupMessage('This computer is connected. Plug in a supported board and use Flash in Kaktus.');
+            setCloudSetupMessage('This computer is connected. Plug in a supported board and use Flash in Openwell.');
             setPairingPendingSince(0);
             lastOnlineCloudBridgeRef.current = paired.id;
             lastCloudRefreshAtRef.current = Date.now();
@@ -334,7 +334,7 @@ export function FlashPanel({ code, left = 0, onClose, onRequestBridgeSetup, brid
       }
       if (attempts >= 60) {
         setPairingPendingSince(0);
-        setCloudSetupMessage('Pairing timed out. Install Kaktus Hardware Bridge if needed, then click Pair and start helper again.');
+        setCloudSetupMessage('Pairing timed out. Install Openwell Hardware Bridge if needed, then click Pair and start helper again.');
         return;
       }
       timer = window.setTimeout(checkPairing, 5000);
@@ -348,7 +348,7 @@ export function FlashPanel({ code, left = 0, onClose, onRequestBridgeSetup, brid
 
   const setupCloudBridge = useCallback(async () => {
     if (pairedBridgeId) {
-      setCloudSetupMessage('This computer is already paired. Kaktus reconnects its helper automatically.');
+      setCloudSetupMessage('This computer is already paired. Openwell reconnects its helper automatically.');
       return;
     }
     const user = auth.currentUser;
@@ -378,7 +378,7 @@ export function FlashPanel({ code, left = 0, onClose, onRequestBridgeSetup, brid
       pairUrl.searchParams.set('apiBase', payload.apiBase);
       pairUrl.searchParams.set('pairingId', payload.pairingId);
       pairUrl.searchParams.set('pairingCode', payload.pairingCode);
-      setCloudSetupMessage('Opening Kaktus Hardware Bridge. Approve the one-time Windows prompt if it appears. Keep this page open while pairing finishes.');
+      setCloudSetupMessage('Opening Openwell Hardware Bridge. Approve the one-time Windows prompt if it appears. Keep this page open while pairing finishes.');
       window.location.href = pairUrl.toString();
     } catch (error) {
       setCloudSetupMessage(error instanceof Error ? error.message : 'Could not pair this computer.');
@@ -700,7 +700,7 @@ export function FlashPanel({ code, left = 0, onClose, onRequestBridgeSetup, brid
           setBridgeState('not-running');
           setServiceReady(false);
           setIsTargetConnected(false);
-          setStatusText('Pairing stays saved. Live status could not be confirmed; Kaktus will keep checking automatically.');
+          setStatusText('Pairing stays saved. Live status could not be confirmed; Openwell will keep checking automatically.');
           setServiceError('The paired computer is still saved. Waiting for the automatic connection check to complete.');
         }
       }
@@ -1518,7 +1518,7 @@ export function FlashPanel({ code, left = 0, onClose, onRequestBridgeSetup, brid
                         href={HARDWARE_BRIDGE_INSTALLER_URL}
                         className="mt-3 inline-flex items-center gap-2 rounded-md border border-neutral-600 bg-neutral-900 px-3 py-2 text-xs font-semibold text-neutral-100 hover:bg-neutral-800"
                       >
-                        <Download size={13} /> {pairedBridgeId ? 'Update helper once' : 'Download Kaktus Hardware Bridge'}
+                        <Download size={13} /> {pairedBridgeId ? 'Update helper once' : 'Download Openwell Hardware Bridge'}
                       </a>
                     </>
                   )}
@@ -1601,7 +1601,7 @@ export function FlashPanel({ code, left = 0, onClose, onRequestBridgeSetup, brid
           {hostedProduction && bridgeState === 'connected' && pairedBridgeId && (
             <>
               <div className="mx-3 mt-2 flex items-center justify-between gap-3 rounded-md border border-neutral-800 bg-neutral-950/80 px-3 py-2 text-[11px] text-neutral-300">
-                <span className="flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Kaktus Hardware Bridge connected</span>
+                <span className="flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Openwell Hardware Bridge connected</span>
                 <button
                   type="button"
                   onClick={() => void revokeCloudBridge()}

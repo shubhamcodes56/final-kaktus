@@ -286,7 +286,7 @@ function enforceInAppFirmwareGuidance(text: string, target: string): string {
   const guarded = paragraphs.map(paragraph => {
     if (!outOfAppTools.test(paragraph) || !leaveAppAction.test(paragraph)) return paragraph;
     replaced = true;
-    return `Testing stays in Kaktus: ${target}. Open this step's Code Preview, edit and save the sketch here, choose Flash in Kaktus, select the board and USB port, then use this app's Serial Monitor. A compile result is not a physical upload or test; if the board or Kaktus connection service is unavailable, physical testing must wait.`;
+    return `Testing stays in Openwell: ${target}. Open this step's Code Preview, edit and save the sketch here, choose Flash in Openwell, select the board and USB port, then use this app's Serial Monitor. A compile result is not a physical upload or test; if the board or Openwell connection service is unavailable, physical testing must wait.`;
   }).join('');
   return replaced ? guarded.trim() : text;
 }
@@ -383,7 +383,7 @@ async function validateGeneratedFirmware({
       step.code = source;
       reports.push({
         status: 'unverified', stepName: step.phase || 'Firmware', ...testTarget, repairAttempts: 0,
-        note: 'The firmware source is saved and editable, but automatic compilation could not start because the target board was not identified. Select the board in Kaktus Flash to Board when it is available.',
+        note: 'The firmware source is saved and editable, but automatic compilation could not start because the target board was not identified. Select the board in Openwell Flash to Board when it is available.',
       });
       return { reports };
     }
@@ -623,7 +623,7 @@ function FirmwareBuildSummary({ builds }: { builds: FirmwareBuildReport[] }) {
           <p className="mt-1 text-[11px] leading-relaxed text-gray-400">
             <span className="text-gray-300">In-app hardware test target:</span> {build.moduleName} · Step {build.stepNumber} ({build.stepName}) — {build.stepInstruction}
             {build.testCondition ? ` Pass condition: ${build.testCondition}` : ''}
-            {' '}This compile check has not uploaded or physically tested the board. In Kaktus, open that step's Code Preview, save edits, choose Flash in Kaktus, select the board/USB port, then use Serial Monitor.
+            {' '}This compile check has not uploaded or physically tested the board. In Openwell, open that step's Code Preview, save edits, choose Flash in Openwell, select the board/USB port, then use Serial Monitor.
           </p>
           {build.changes && build.changes.length > 0 && (
             <details className="mt-1.5">
@@ -1911,7 +1911,7 @@ RULES:
             stepNumber: index + 1,
             stepInstruction: step.instruction || '',
             repairAttempts: 0,
-            note: 'The sketch remains saved and editable, but the background compiler check could not finish. Use Flash to Board in Kaktus to compile it later.',
+            note: 'The sketch remains saved and editable, but the background compiler check could not finish. Use Flash to Board in Openwell to compile it later.',
           }] : []);
           setMessages(previous => previous.map(message => message.role === 'assistant' && message.createdAt === assistantCreatedAt
             ? { ...message, firmwareBuilds: reports, workActions: [...(message.workActions || []), { type: 'progress', text: 'Background firmware check could not finish; the generated code remains in the module.' }] }

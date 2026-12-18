@@ -16,6 +16,7 @@ import type { PlanBuildAction, ProjectPlan, ResearchSource } from '@/lib/agent/p
 import { buildChatProjectMemory, insertStepsAfter, mergeCircuitSteps } from '@/lib/agent/workspace';
 import { useAuth } from '@/components/AuthProvider';
 import { getApiPool } from '@/lib/admin';
+import { OpenwellMark } from '@/components/brand/Logo';
 import { signOut } from 'firebase/auth';
 import { auth } from '@/lib/firebase';
 import { syncToFirebase, loadFromFirebase } from '@/lib/firebase-sync';
@@ -679,20 +680,7 @@ export default function Home() {
         {/* Left: Logo & Menu */}
         <div className="flex items-center h-full">
           <div className="w-8 h-full flex items-center justify-center mr-1">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
-              <defs>
-                <linearGradient id="rainbowGrad" x1="0" y1="24" x2="24" y2="0" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stopColor="#eab308" />
-                  <stop offset="50%" stopColor="#22c55e" />
-                  <stop offset="100%" stopColor="#f97316" />
-                </linearGradient>
-              </defs>
-              <g stroke="url(#rainbowGrad)">
-                <path d="M12 22V4" />
-                <path d="M12 14H9a2 2 0 0 1-2-2V8" />
-                <path d="M12 10h3a2 2 0 0 0 2-2V5" />
-              </g>
-            </svg>
+            <OpenwellMark className="w-4 h-4 text-white" />
           </div>
           <nav className="flex items-center text-[12px] sm:text-[13px] text-[#cccccc] h-full gap-1 ml-1 sm:ml-2">
             <button 
@@ -746,7 +734,7 @@ export default function Home() {
         {/* Center: Title */}
         <div className="absolute left-1/2 -translate-x-1/2 flex items-center gap-3">
           <span className="text-gray-100 font-semibold tracking-wide text-sm">
-            Kaktus
+            Openwell
           </span>
           {stats ? (
             <div className="flex items-center gap-2 text-[10px] font-medium px-2 py-0.5 text-gray-400">

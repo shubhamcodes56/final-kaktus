@@ -2599,9 +2599,9 @@ export function CircuitCanvas({ data, currentStep: currentStepIndex, onStepChang
                       ? 'bg-[#111] text-white hover:bg-[#1a1a1a] border border-neutral-700'
                       : 'bg-gray-800 text-gray-500 hover:bg-gray-700 border border-gray-800'
                   }`}
-                  title={isBoardConnected ? 'Use Kaktus to compile and flash this step to the detected board' : 'Connect your Arduino by USB, then use Kaktus Flash to Board'}
+                  title={isBoardConnected ? 'Use Openwell to compile and flash this step to the detected board' : 'Connect your Arduino by USB, then use Openwell Flash to Board'}
                 >
-                  <Zap size={12} className={isBoardConnected ? 'text-neutral-200' : ''} /> Flash in Kaktus
+                  <Zap size={12} className={isBoardConnected ? 'text-neutral-200' : ''} /> Flash in Openwell
                 </button>
               );
             })()}
@@ -2769,9 +2769,9 @@ export function CircuitCanvas({ data, currentStep: currentStepIndex, onStepChang
                     onClick={flashPreviewCodeInApp}
                     disabled={!previewCode.code.trim()}
                     className="text-[10px] font-semibold text-black bg-white hover:bg-neutral-200 disabled:opacity-40 disabled:cursor-not-allowed px-2.5 py-1 rounded transition-colors"
-                    title="Compile and flash using Kaktus in-app controls"
+                    title="Compile and flash using Openwell in-app controls"
                   >
-                    Flash in Kaktus
+                    Flash in Openwell
                   </button>
                 )}
                 <button
@@ -2801,7 +2801,7 @@ export function CircuitCanvas({ data, currentStep: currentStepIndex, onStepChang
                 {data?.steps[previewCode.stepIndex]?.phase ? ` · ${data.steps[previewCode.stepIndex].phase}` : ''}
                 {data?.steps[previewCode.stepIndex]?.instruction ? ` — ${data.steps[previewCode.stepIndex].instruction}` : ''}
               </p>
-              <p>Save edits to this step, then use Flash in Kaktus → choose the board and USB port → Flash → Serial Monitor. Compile success alone does not confirm a physical hardware test.</p>
+              <p>Save edits to this step, then use Flash in Openwell → choose the board and USB port → Flash → Serial Monitor. Compile success alone does not confirm a physical hardware test.</p>
               <p className="mt-0.5 text-neutral-300">{codeSaveStatus}</p>
             </div>}
 
@@ -2847,7 +2847,7 @@ export function CircuitCanvas({ data, currentStep: currentStepIndex, onStepChang
               <div className="flex items-center gap-3">
                 <span>UTF-8</span>
                 <span>Spaces: 2</span>
-                <span>Kaktus IDE</span>
+                <span>Openwell IDE</span>
               </div>
             </div>
           </motion.div>

@@ -12,7 +12,7 @@ export const AGENT_FUNCTION_DECLARATIONS: GeminiFunctionDeclaration[] = [
   {
     name: 'emit_tutorial',
     description:
-      'Emit a structured circuit/hardware build or edit tutorial for the Kaktus Circuit Canvas. Use this whenever creating, modifying, or adding steps, components, wiring, or firmware to a circuit.',
+      'Emit a structured circuit/hardware build or edit tutorial for the Openwell Circuit Canvas. Use this whenever creating, modifying, or adding steps, components, wiring, or firmware to a circuit.',
     parameters: {
       type: 'OBJECT',
       properties: {

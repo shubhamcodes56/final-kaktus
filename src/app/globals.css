@@ -80,4 +80,17 @@ html {
   height: 0 !important;
 }
 
+.ow-mark {
+  background-color: currentColor;
+  -webkit-mask-image: url("/brand/openwell-mark-alpha.png");
+  mask-image: url("/brand/openwell-mark-alpha.png");
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  -webkit-mask-position: center;
+  mask-position: center;
+  -webkit-mask-size: contain;
+  mask-size: contain;
+  aspect-ratio: 1;
+}
+
 

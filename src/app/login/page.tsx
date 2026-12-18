@@ -5,6 +5,7 @@ import { signInWithGoogle } from '@/lib/firebase';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
+import { OpenwellMark } from '@/components/brand/Logo';
 
 function LoginContent() {
   const [loading, setLoading] = useState(false);
@@ -82,24 +83,11 @@ function LoginContent() {
         className="w-full max-w-md p-10 bg-white border border-gray-100 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] text-center flex flex-col items-center"
       >
         <div className="w-16 h-16 bg-gray-50 rounded-2xl flex items-center justify-center mb-6">
-          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-green-600">
-            <defs>
-              <linearGradient id="logoGrad" x1="0" y1="24" x2="24" y2="0" gradientUnits="userSpaceOnUse">
-                <stop offset="0%" stopColor="#eab308" />
-                <stop offset="50%" stopColor="#22c55e" />
-                <stop offset="100%" stopColor="#f97316" />
-              </linearGradient>
-            </defs>
-            <g stroke="url(#logoGrad)">
-              <path d="M12 22V4" />
-              <path d="M12 14H9a2 2 0 0 1-2-2V8" />
-              <path d="M12 10h3a2 2 0 0 0 2-2V5" />
-            </g>
-          </svg>
+          <OpenwellMark className="w-9 h-9 text-[#111]" />
         </div>
 
         <h1 className="text-3xl font-bold tracking-tight mb-2">Welcome Back</h1>
-        <p className="text-gray-500 mb-8">Sign in to access your Kaktus workspace.</p>
+        <p className="text-gray-500 mb-8">Sign in to access your Openwell workspace.</p>
 
         {error && (
           <div className="w-full p-3 mb-6 bg-red-50 text-red-600 text-sm rounded-lg border border-red-100">
@@ -126,7 +114,7 @@ function LoginContent() {
         </button>
         
         <p className="mt-8 text-xs text-gray-400">
-          By continuing, you agree to Kaktus's Terms of Service and Privacy Policy.
+          By continuing, you agree to Openwell's Terms of Service and Privacy Policy.
         </p>
       </motion.div>
     </div>

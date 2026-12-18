@@ -69,9 +69,9 @@ type AgentGatewayErrorCode =
 
 function providerLimitMessage(status: number): string {
   if (status === 429) {
-    return 'Gemini API quota or rate limit reached for the configured Google project or model. This is separate from your Kaktus token allowance. Check the project limits in Google AI Studio, wait for the limit to reset, or try another configured key or model.';
+    return 'Gemini API quota or rate limit reached for the configured Google project or model. This is separate from your Openwell token allowance. Check the project limits in Google AI Studio, wait for the limit to reset, or try another configured key or model.';
   }
-  return 'Gemini provider quota is unavailable for the configured key or model. This is separate from your Kaktus token allowance. Check the Google AI Studio or Google Cloud project quota and billing for that key.';
+  return 'Gemini provider quota is unavailable for the configured key or model. This is separate from your Openwell token allowance. Check the Google AI Studio or Google Cloud project quota and billing for that key.';
 }
 
 function modelTier(model: string): number {

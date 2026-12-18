@@ -169,7 +169,7 @@ export async function POST(request: Request) {
     const pairingId = body.pairingId;
     const pairingCode = body.pairingCode;
     if (!validId(pairingId) || typeof pairingCode !== 'string' || !/^[A-Za-z0-9_-]{40,48}$/.test(pairingCode)) {
-      return Response.json({ error: 'This pairing link is invalid. Start pairing again in Kaktus.' }, { status: 400 });
+      return Response.json({ error: 'This pairing link is invalid. Start pairing again in Openwell.' }, { status: 400 });
     }
     const pairLimit = await checkSharedRateLimit(pairingId, 'hardware_bridge_pair_complete', 12, 300);
     if (!pairLimit.allowed) return rateLimitExceededResponse(pairLimit);
@@ -208,7 +208,7 @@ export async function POST(request: Request) {
     });
     if (pairingResult !== 'paired') {
       if (pairingResult === 'limit') return Response.json({ error: 'You can pair up to three computers. Revoke an old bridge first.' }, { status: 409 });
-      return Response.json({ error: pairingResult === 'expired' ? 'This pairing link expired. Start pairing again in Kaktus.' : 'This pairing link is invalid or already used.' }, { status: pairingResult === 'expired' ? 410 : 401 });
+      return Response.json({ error: pairingResult === 'expired' ? 'This pairing link expired. Start pairing again in Openwell.' : 'This pairing link is invalid or already used.' }, { status: pairingResult === 'expired' ? 410 : 401 });
     }
     return Response.json({ bridgeId, bridgeToken }, { headers: { 'Cache-Control': 'no-store' } });
   }
@@ -287,7 +287,7 @@ export async function POST(request: Request) {
     const bridgeRef = devices.doc(bridgeId);
     const bridgeSnapshot = await bridgeRef.get();
     if (!bridgeSnapshot.exists || bridgeSnapshot.get('ownerUid') !== user.uid || bridgeSnapshot.get('active') !== true) {
-      return Response.json({ error: 'Pair a computer with the Kaktus Hardware Bridge first.' }, { status: 409 });
+      return Response.json({ error: 'Pair a computer with the Openwell Hardware Bridge first.' }, { status: 409 });
     }
     const originalToken = bearer(request);
     const commandId = crypto.randomBytes(16).toString('hex');

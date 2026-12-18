@@ -30,16 +30,16 @@ function MobileWorkspaceNotice() {
           <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-neutral-700 bg-neutral-900 text-neutral-200">
             <CircuitBoard size={19} aria-hidden="true" />
           </div>
-          <span className="text-sm font-semibold tracking-wide text-neutral-300">Kaktus Workspace</span>
+          <span className="text-sm font-semibold tracking-wide text-neutral-300">Openwell Workspace</span>
         </div>
 
         <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl border border-neutral-800 bg-[#0b0c0e] text-neutral-300">
           <Smartphone size={25} aria-hidden="true" />
         </div>
         <p className="mb-2 text-xs font-medium uppercase tracking-[0.16em] text-neutral-500">Android device detected</p>
-        <h1 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">Kaktus works best on a PC</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">Openwell works best on a PC</h1>
         <p className="mt-3 text-sm leading-6 text-neutral-400">
-          The circuit canvas, firmware editor, terminal, and hardware controls are easier to use on a larger screen. Open Kaktus on a computer for the full experience.
+          The circuit canvas, firmware editor, terminal, and hardware controls are easier to use on a larger screen. Open Openwell on a computer for the full experience.
         </p>
 
         <div className="my-6 flex items-center gap-3 rounded-xl border border-neutral-800 bg-[#0c0d0f] p-4">

@@ -25,7 +25,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "Kaktus",
+  title: "Openwell",
   description: "AI-assisted circuit, PCB, firmware, and hardware validation workspace",
 };
 

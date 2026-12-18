@@ -41,10 +41,10 @@ async function resolveCloudBridgeId(idToken: string, signal?: AbortSignal): Prom
   if (!bridgeId) {
     const hasPairedDevice = payload.devices?.some((device) => Boolean(device.id));
     throw new Error(hasPairedDevice
-      ? 'The paired computer is offline. Its pairing stays saved; Kaktus will reconnect automatically when that computer is available.'
+      ? 'The paired computer is offline. Its pairing stays saved; Openwell will reconnect automatically when that computer is available.'
       : saved && payload.savedBridgeStatus === 'missing'
       ? 'The saved computer is not listed for this account. Its local pairing was kept; verify you are signed in to the account used when pairing.'
-      : 'Install Kaktus Hardware Bridge once, then pair this computer once in Kaktus.');
+      : 'Install Openwell Hardware Bridge once, then pair this computer once in Openwell.');
   }
   window.localStorage.setItem(CLOUD_BRIDGE_STORAGE_KEY, bridgeId);
   return bridgeId;
@@ -323,7 +323,7 @@ export async function checkBridgeHealthWithRetry(options?: {
       }
       const rootData = await rootRes.json().catch(() => ({})) as { flash_enabled?: boolean; service?: string; version?: string };
       if (rootData.flash_enabled !== true) {
-        throw new Error('Endpoint on port 8000 is not a valid Kaktus hardware bridge.');
+        throw new Error('Endpoint on port 8000 is not a valid Openwell hardware bridge.');
       }
 
       // 2. Check compiler / status endpoint

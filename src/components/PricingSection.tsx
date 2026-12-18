@@ -1,10 +1,12 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { CheckCircle2, X, Loader2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from './AuthProvider';
+import { toast } from 'sonner';
+import { preloadCashfreeSdk, startCashfreeCheckout } from '@/lib/cashfree-client';
 
 // Reusing FadeIn for smooth reveals
 function FadeIn({ children, delay = 0, className = "" }: { children: React.ReactNode, delay?: number, className?: string }) {
@@ -12,7 +14,7 @@ function FadeIn({ children, delay = 0, className = "" }: { children: React.React
     <motion.div
       initial={{ opacity: 0, y: 30 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-15%" }}
+      viewport={{ once: true, margin: "-40px" }}
       transition={{ duration: 0.8, delay }}
       className={className}
     >
@@ -22,26 +24,24 @@ function FadeIn({ children, delay = 0, className = "" }: { children: React.React
 }
 
 export function PricingSection() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const router = useRouter();
   
   const [selectedPlan, setSelectedPlan] = useState<{ id: string, name: string, price: string } | null>(null);
-  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   
   const [loadingPlanId, setLoadingPlanId] = useState<string | null>(null);
-  const [cashfreeInstance, setCashfreeInstance] = useState<any>(null);
 
   useEffect(() => {
-    // Preload Cashfree SDK immediately on mount so checkout opens instantaneously
-    import('@cashfreepayments/cashfree-js').then(({ load }) => {
-      load({
-        mode: process.env.NEXT_PUBLIC_CASHFREE_ENV === 'PRODUCTION' ? 'production' : 'sandbox',
-      }).then(cf => setCashfreeInstance(cf));
-    }).catch(console.error);
+    preloadCashfreeSdk().catch(console.error);
   }, []);
 
   const handlePlanClick = async (planId: string, planName: string, price: string) => {
+    if (authLoading) {
+      toast.info('Checking your sign-in session, please wait a moment...');
+      return;
+    }
+
     if (!user) {
       router.push(planId === 'free' ? '/login?redirect=/ide' : '/login?redirect=' + encodeURIComponent('/#pricing'));
       return;
@@ -56,42 +56,12 @@ export function PricingSection() {
     setError('');
 
     try {
-      // 1. Create order session
-      const response = await fetch('/api/cashfree/create-order', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${await user.getIdToken()}`,
-        },
-        body: JSON.stringify({
-          planId,
-          customerEmail: user.email,
-        }),
-      });
-
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Failed to create payment session.');
-
-      const paymentSessionId = data.payment_session_id;
-
-      // 2. Ensure Cashfree instance is available
-      let cf = cashfreeInstance;
-      if (!cf) {
-        const { load } = await import('@cashfreepayments/cashfree-js');
-        cf = await load({
-          mode: process.env.NEXT_PUBLIC_CASHFREE_ENV === 'PRODUCTION' ? 'production' : 'sandbox',
-        });
-        setCashfreeInstance(cf);
-      }
-
-      // 3. Immediately launch checkout in 1 click
-      cf.checkout({
-        paymentSessionId,
-        redirectTarget: "_self",
-      });
+      await startCashfreeCheckout({ user, planId });
     } catch (err: any) {
-      console.error("Checkout error:", err);
-      setError(typeof err === 'string' ? err : (err.message || 'Payment initialization failed.'));
+      console.error('Checkout error:', err);
+      const message = typeof err === 'string' ? err : (err?.message || 'Payment initialization failed.');
+      toast.error(message);
+      setError(message);
       setSelectedPlan({ id: planId, name: planName, price });
     } finally {
       setLoadingPlanId(null);
@@ -211,7 +181,7 @@ export function PricingSection() {
               </p>
             </div>
             <a 
-              href="mailto:admin@kaktus.com?subject=Custom Enterprise Pricing Inquiry" 
+              href="mailto:dixitshubham68359@gmail.com?subject=Openwell Custom Enterprise Pricing Inquiry" 
               className="bg-white text-black hover:bg-zinc-200 font-bold py-4 px-8 rounded-xl transition-all duration-300 hover:scale-105 active:scale-95 shadow-xl whitespace-nowrap cursor-pointer"
             >
               Contact Admin

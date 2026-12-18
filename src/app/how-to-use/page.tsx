@@ -5,6 +5,7 @@ import { useAuth } from '@/components/AuthProvider';
 import { LogOut } from 'lucide-react';
 import { auth } from '@/lib/firebase';
 import { signOut } from 'firebase/auth';
+import { OpenwellMark } from '@/components/brand/Logo';
 
 export default function HowToUsePage() {
   const { user } = useAuth();
@@ -14,22 +15,9 @@ export default function HowToUsePage() {
       {/* Navbar */}
       <header className="fixed top-0 left-0 right-0 h-20 flex items-center justify-between px-6 md:px-12 z-50 bg-white/90 backdrop-blur-md border-b border-gray-100">
         <div className="flex items-center gap-3">
-          <Link href="/" className="flex items-center gap-2">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-              <defs>
-                <linearGradient id="logoGrad" x1="0" y1="24" x2="24" y2="0" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stopColor="#eab308" />
-                  <stop offset="50%" stopColor="#22c55e" />
-                  <stop offset="100%" stopColor="#f97316" />
-                </linearGradient>
-              </defs>
-              <g stroke="url(#logoGrad)">
-                <path d="M12 22V4" />
-                <path d="M12 14H9a2 2 0 0 1-2-2V8" />
-                <path d="M12 10h3a2 2 0 0 0 2-2V5" />
-              </g>
-            </svg>
-            <span className="font-semibold text-lg tracking-tight">Kaktus</span>
+          <Link href="/" className="flex items-center gap-2.5">
+            <OpenwellMark className="w-6 h-6 text-[#111]" />
+            <span className="font-semibold text-lg tracking-tight">Openwell</span>
           </Link>
 
           {user && (
@@ -61,9 +49,9 @@ export default function HowToUsePage() {
       {/* Main Content */}
       <main className="pt-32 pb-24 px-6 md:px-12 max-w-4xl mx-auto">
         <div className="mb-16">
-          <h1 className="text-5xl md:text-7xl font-bold tracking-tight mb-6">How to Use Kaktus.</h1>
+          <h1 className="text-5xl md:text-7xl font-bold tracking-tight mb-6">How to Use Openwell.</h1>
           <p className="text-xl text-gray-500 leading-relaxed max-w-2xl">
-            A step-by-step guide to designing, wiring, and simulating hardware inside the Kaktus IDE.
+            A step-by-step guide to designing, wiring, and simulating hardware inside the Openwell IDE.
           </p>
         </div>
 
@@ -74,7 +62,7 @@ export default function HowToUsePage() {
             <div>
               <h2 className="text-3xl font-bold mb-4">Initialize a Workspace</h2>
               <p className="text-gray-600 leading-relaxed mb-4">
-                Click on the <strong>Enter Workspace</strong> button from the homepage. This will launch the Kaktus IDE. You will see a blank canvas in the center, a chat pane on the left, and a terminal at the bottom.
+                Click on the <strong>Enter Workspace</strong> button from the homepage. This will launch the Openwell IDE. You will see a blank canvas in the center, a chat pane on the left, and a terminal at the bottom.
               </p>
               <div className="p-4 bg-gray-50 border border-gray-100 rounded-xl font-mono text-sm text-gray-500">
                 Tip: Use the "+" icon in the tab bar to create multiple subsystems for larger projects.
