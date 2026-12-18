@@ -321,7 +321,7 @@ export function FlashPanel({ code, left = 0, onClose, onRequestBridgeSetup, brid
             window.localStorage.setItem('kaktus.hardwareBridgeId', paired.id);
             setPairedBridgeId(paired.id);
             setPairedBridgeAgentVersion(paired.agentVersion || '');
-            setCloudSetupMessage('This computer is connected. Plug in a supported board and use Flash in Kaktus.');
+            setCloudSetupMessage('This computer is connected. Plug in a supported board and use Flash in Openwell.');
             setPairingPendingSince(0);
             lastOnlineCloudBridgeRef.current = paired.id;
             lastCloudRefreshAtRef.current = Date.now();
@@ -334,7 +334,7 @@ export function FlashPanel({ code, left = 0, onClose, onRequestBridgeSetup, brid
       }
       if (attempts >= 60) {
         setPairingPendingSince(0);
-        setCloudSetupMessage('Pairing timed out. Install Kaktus Hardware Bridge if needed, then click Pair and start helper again.');
+        setCloudSetupMessage('Pairing timed out. Install Openwell Hardware Bridge if needed, then click Pair and start helper again.');
         return;
       }
       timer = window.setTimeout(checkPairing, 5000);
@@ -348,7 +348,7 @@ export function FlashPanel({ code, left = 0, onClose, onRequestBridgeSetup, brid
 
   const setupCloudBridge = useCallback(async () => {
     if (pairedBridgeId) {
-      setCloudSetupMessage('This computer is already paired. Kaktus reconnects its helper automatically.');
+      setCloudSetupMessage('This computer is already paired. Openwell reconnects its helper automatically.');
       return;
     }
     const user = auth.currentUser;
@@ -378,7 +378,7 @@ export function FlashPanel({ code, left = 0, onClose, onRequestBridgeSetup, brid
       pairUrl.searchParams.set('apiBase', payload.apiBase);
       pairUrl.searchParams.set('pairingId', payload.pairingId);
       pairUrl.searchParams.set('pairingCode', payload.pairingCode);
-      setCloudSetupMessage('Opening Kaktus Hardware Bridge. Approve the one-time Windows prompt if it appears. Keep this page open while pairing finishes.');
+      setCloudSetupMessage('Opening Openwell Hardware Bridge. Approve the one-time Windows prompt if it appears. Keep this page open while pairing finishes.');
       window.location.href = pairUrl.toString();
     } catch (error) {
       setCloudSetupMessage(error instanceof Error ? error.message : 'Could not pair this computer.');
@@ -700,7 +700,7 @@ export function FlashPanel({ code, left = 0, onClose, onRequestBridgeSetup, brid
           setBridgeState('not-running');
           setServiceReady(false);
           setIsTargetConnected(false);
-          setStatusText('Pairing stays saved. Live status could not be confirmed; Kaktus will keep checking automatically.');
+          setStatusText('Pairing stays saved. Live status could not be confirmed; Openwell will keep checking automatically.');
           setServiceError('The paired computer is still saved. Waiting for the automatic connection check to complete.');
         }
       }
@@ -1179,10 +1179,10 @@ export function FlashPanel({ code, left = 0, onClose, onRequestBridgeSetup, brid
       exit={{ opacity: 0, y: 16 }}
       transition={{ duration: 0.18 }}
       aria-label="USB board and firmware tools"
-      className="absolute bottom-0 right-0 z-50 overflow-hidden border-t border-neutral-800 bg-[#090909] text-white shadow-2xl"
+      className="absolute bottom-0 right-0 z-50 overflow-hidden border-t border-neutral-800 bg-[var(--ide-bg)] text-white shadow-2xl"
       style={{ left, height: stage === 'monitoring' ? '58vh' : 'min(420px, 58vh)' }}
     >
-      <header className="flex h-10 items-center justify-between border-b border-neutral-800 bg-[#151515] px-4">
+      <header className="flex h-10 items-center justify-between border-b border-neutral-800 bg-[var(--ide-raised)] px-4">
         <div className="flex min-w-0 items-center gap-2.5">
           {currentPort ? <Cpu size={15} className="shrink-0 text-white" /> : <Usb size={15} className="shrink-0 text-neutral-300" />}
           <span className="shrink-0 text-xs font-semibold text-neutral-100">Hardware console</span>
@@ -1271,7 +1271,7 @@ export function FlashPanel({ code, left = 0, onClose, onRequestBridgeSetup, brid
       </header>
 
       <div className="flex h-[calc(100%-40px)] min-h-0">
-        <aside className="flex w-[300px] shrink-0 flex-col gap-3 overflow-y-auto border-r border-neutral-800 bg-[#111111] p-3">
+        <aside className="flex w-[300px] shrink-0 flex-col gap-3 overflow-y-auto border-r border-neutral-800 bg-[var(--ide-panel)] p-3">
           <div>
             <label htmlFor="hardware-port" className="mb-1 block text-[10px] font-medium uppercase tracking-wide text-neutral-400">USB serial port</label>
             <div className="flex gap-1.5">
@@ -1280,7 +1280,7 @@ export function FlashPanel({ code, left = 0, onClose, onRequestBridgeSetup, brid
                 value={selectedPort}
                 onChange={(event) => handlePortChange(event.target.value)}
                 disabled={busy}
-                className="min-w-0 flex-1 rounded-md border border-neutral-700 bg-[#0b0b0b] px-2 py-2 text-xs text-neutral-100 outline-none focus:border-neutral-300"
+                className="min-w-0 flex-1 rounded-md border border-neutral-700 bg-[var(--ide-bg)] px-2 py-2 text-xs text-neutral-100 outline-none focus:border-neutral-300"
               >
                 <option value="">Select detected port</option>
                 {ports.map((port) => {
@@ -1295,7 +1295,7 @@ export function FlashPanel({ code, left = 0, onClose, onRequestBridgeSetup, brid
                 disabled={busy}
                 title={mode === 'browser' ? 'Pair a new USB device' : 'Scan USB ports'}
                 aria-label={mode === 'browser' ? 'Pair a new USB device' : 'Scan USB ports'}
-                className="rounded-md border border-neutral-700 bg-[#202020] p-2 text-neutral-300 hover:border-neutral-500 hover:text-white disabled:opacity-50"
+                className="rounded-md border border-neutral-700 bg-[var(--ide-raised)] p-2 text-neutral-300 hover:border-neutral-500 hover:text-white disabled:opacity-50"
               >
                 <RefreshCw size={14} className={stage === 'detecting' ? 'animate-spin' : ''} />
               </button>
@@ -1309,7 +1309,7 @@ export function FlashPanel({ code, left = 0, onClose, onRequestBridgeSetup, brid
               value={selectedBoard}
               onChange={(event) => handleBoardChange(event.target.value)}
               disabled={busy}
-              className="w-full rounded-md border border-neutral-700 bg-[#0b0b0b] px-2 py-2 text-xs text-neutral-100 outline-none focus:border-neutral-300"
+              className="w-full rounded-md border border-neutral-700 bg-[var(--ide-bg)] px-2 py-2 text-xs text-neutral-100 outline-none focus:border-neutral-300"
             >
               <option value="">Choose the exact board</option>
               {BOARD_OPTIONS.map((board) => <option key={board.fqbn} value={board.fqbn}>{board.name} - {board.family}</option>)}
@@ -1327,7 +1327,7 @@ export function FlashPanel({ code, left = 0, onClose, onRequestBridgeSetup, brid
               value={baudRate}
               onChange={(event) => setBaudRate(Number(event.target.value))}
               disabled={busy}
-              className="w-full rounded-md border border-neutral-700 bg-[#0b0b0b] px-2 py-2 text-xs text-neutral-100 outline-none focus:border-neutral-300"
+              className="w-full rounded-md border border-neutral-700 bg-[var(--ide-bg)] px-2 py-2 text-xs text-neutral-100 outline-none focus:border-neutral-300"
             >
               {[baudFromSketch, 9600, 19200, 38400, 57600, 115200, 230400].filter((value, index, all) => all.indexOf(value) === index).map((value) => (
                 <option key={value} value={value}>{value} baud{value === baudFromSketch ? ' (from sketch)' : ''}</option>
@@ -1351,7 +1351,7 @@ export function FlashPanel({ code, left = 0, onClose, onRequestBridgeSetup, brid
               onClick={() => void handleCompile()}
               disabled={mode === 'browser' || !serviceReady || !hasFirmware || !currentBoard || busy}
               title={mode === 'browser' ? 'Requires local hardware bridge' : 'Compile without uploading'}
-              className="rounded-md border border-neutral-700 bg-[#202020] px-3 py-2 text-xs font-medium text-neutral-200 hover:border-neutral-500 disabled:cursor-not-allowed disabled:opacity-40"
+              className="rounded-md border border-neutral-700 bg-[var(--ide-raised)] px-3 py-2 text-xs font-medium text-neutral-200 hover:border-neutral-500 disabled:cursor-not-allowed disabled:opacity-40"
             >
               Build
             </button>
@@ -1361,7 +1361,7 @@ export function FlashPanel({ code, left = 0, onClose, onRequestBridgeSetup, brid
             type="button"
             onClick={() => stage === 'monitoring' ? void stopSerialMonitor() : void startSerialMonitor()}
             disabled={!canMonitor}
-            className="flex items-center justify-center gap-2 rounded-md border border-neutral-700 bg-[#202020] px-3 py-2 text-xs font-medium text-neutral-200 hover:border-neutral-500 disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex items-center justify-center gap-2 rounded-md border border-neutral-700 bg-[var(--ide-raised)] px-3 py-2 text-xs font-medium text-neutral-200 hover:border-neutral-500 disabled:cursor-not-allowed disabled:opacity-40"
           >
             {stage === 'monitoring' ? <Square size={13} /> : <Terminal size={13} />}
             {stage === 'monitoring' ? 'Stop serial monitor' : 'Open serial monitor'}
@@ -1373,9 +1373,9 @@ export function FlashPanel({ code, left = 0, onClose, onRequestBridgeSetup, brid
           </div>
         </aside>
 
-        <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[#0a0e13]">
+        <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-[var(--ide-panel)]">
           {activeUploadId ? (
-            <div className="mx-3 mt-3 rounded-md border border-neutral-800 bg-[#0b0b0b] p-3 font-mono text-[11px]">
+            <div className="mx-3 mt-3 rounded-md border border-neutral-800 bg-[var(--ide-bg)] p-3 font-mono text-[11px]">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-2 text-neutral-200">
                   {stage === 'disconnecting' || stage === 'reconnecting'
@@ -1399,8 +1399,8 @@ export function FlashPanel({ code, left = 0, onClose, onRequestBridgeSetup, brid
             <div className="h-0.5 w-full overflow-hidden bg-neutral-800"><motion.div className="h-full w-1/3 bg-neutral-100" animate={{ x: ['-100%', '300%'] }} transition={{ repeat: Infinity, duration: 1.4, ease: 'linear' }} /></div>
           ) : null}
           {mode === 'browser' && !errorText && stage !== 'monitoring' && (
-            <div className="m-3 rounded-lg border border-neutral-800 bg-[#0c0c0c] overflow-hidden">
-              <div className="flex items-center gap-2.5 border-b border-neutral-800 bg-[#141414] px-4 py-2.5">
+            <div className="m-3 rounded-lg border border-neutral-800 bg-[var(--ide-bg)] overflow-hidden">
+              <div className="flex items-center gap-2.5 border-b border-neutral-800 bg-[var(--ide-panel)] px-4 py-2.5">
                 <div className="flex h-6 w-6 items-center justify-center rounded-md bg-green-950 border border-green-900/50">
                   <Wifi size={12} className="text-green-400" />
                 </div>
@@ -1452,7 +1452,7 @@ export function FlashPanel({ code, left = 0, onClose, onRequestBridgeSetup, brid
                       <button
                         type="button"
                         onClick={onRequestBridgeSetup}
-                        className="mt-1.5 flex items-center gap-1.5 rounded-md border border-neutral-700 bg-[#1a1a1a] px-2.5 py-1.5 text-[10px] font-medium text-neutral-200 hover:border-neutral-500 hover:text-white transition-colors"
+                        className="mt-1.5 flex items-center gap-1.5 rounded-md border border-neutral-700 bg-[var(--ide-raised)] px-2.5 py-1.5 text-[10px] font-medium text-neutral-200 hover:border-neutral-500 hover:text-white transition-colors"
                       >
                         <Terminal size={10} /> Start bridge via terminal
                       </button>
@@ -1465,7 +1465,7 @@ export function FlashPanel({ code, left = 0, onClose, onRequestBridgeSetup, brid
                   </div>
                 </div>
               </div>
-              <div className="flex items-center gap-2 border-t border-neutral-800 bg-[#0a0a0a] px-4 py-2 text-[10px] text-neutral-500">
+              <div className="flex items-center gap-2 border-t border-neutral-800 bg-[var(--ide-bg)] px-4 py-2 text-[10px] text-neutral-500">
                 <div className="h-1.5 w-1.5 rounded-full bg-green-500 animate-pulse" />
                 Auto-polling bridge every 5s — will auto-connect when ready
               </div>
@@ -1518,7 +1518,7 @@ export function FlashPanel({ code, left = 0, onClose, onRequestBridgeSetup, brid
                         href={HARDWARE_BRIDGE_INSTALLER_URL}
                         className="mt-3 inline-flex items-center gap-2 rounded-md border border-neutral-600 bg-neutral-900 px-3 py-2 text-xs font-semibold text-neutral-100 hover:bg-neutral-800"
                       >
-                        <Download size={13} /> {pairedBridgeId ? 'Update helper once' : 'Download Kaktus Hardware Bridge'}
+                        <Download size={13} /> {pairedBridgeId ? 'Update helper once' : 'Download Openwell Hardware Bridge'}
                       </a>
                     </>
                   )}
@@ -1601,7 +1601,7 @@ export function FlashPanel({ code, left = 0, onClose, onRequestBridgeSetup, brid
           {hostedProduction && bridgeState === 'connected' && pairedBridgeId && (
             <>
               <div className="mx-3 mt-2 flex items-center justify-between gap-3 rounded-md border border-neutral-800 bg-neutral-950/80 px-3 py-2 text-[11px] text-neutral-300">
-                <span className="flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Kaktus Hardware Bridge connected</span>
+                <span className="flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Openwell Hardware Bridge connected</span>
                 <button
                   type="button"
                   onClick={() => void revokeCloudBridge()}
@@ -1652,7 +1652,7 @@ export function FlashPanel({ code, left = 0, onClose, onRequestBridgeSetup, brid
               <div ref={serialContainerRef} className="min-h-0 flex-1 overflow-y-auto p-3 font-mono text-[11px] leading-5 text-neutral-300">
                 {serialLines.length ? serialLines.map((line, index) => <div key={index} className="whitespace-pre-wrap">{line}</div>) : <p className="text-neutral-600">Connected. Waiting for serial data.</p>}
               </div>
-              <form onSubmit={(event) => { event.preventDefault(); void handleSendSerialCommand(); }} className="flex h-10 items-center gap-2 border-t border-neutral-800 bg-[#111111] px-3">
+              <form onSubmit={(event) => { event.preventDefault(); void handleSendSerialCommand(); }} className="flex h-10 items-center gap-2 border-t border-neutral-800 bg-[var(--ide-panel)] px-3">
                 <span className="font-mono text-neutral-500">&gt;</span>
                 <input value={serialInput} onChange={(event) => setSerialInput(event.target.value)} placeholder="Send text to the board" className="min-w-0 flex-1 bg-transparent font-mono text-xs text-white outline-none placeholder:text-neutral-600" />
                 <button type="submit" disabled={!serialInput.trim() || isSending} className="flex items-center gap-1.5 rounded bg-white px-2.5 py-1.5 text-[11px] font-medium text-black hover:bg-neutral-200 disabled:opacity-40">{isSending ? <Loader2 size={12} className="animate-spin" /> : <Send size={12} />} Send</button>
@@ -1661,7 +1661,7 @@ export function FlashPanel({ code, left = 0, onClose, onRequestBridgeSetup, brid
           )}
           {!errorText && !compileOutput && stage !== 'monitoring' && (
             <div className="flex flex-1 flex-col items-center justify-center p-5 text-center">
-              <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-neutral-800 bg-[#141414]">
+              <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-neutral-800 bg-[var(--ide-panel)]">
                 {currentPort ? <Cpu size={21} className="text-white" /> : <Usb size={21} className="text-neutral-400" />}
               </div>
               {stage === 'success' ? (

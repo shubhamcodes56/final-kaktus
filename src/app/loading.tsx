@@ -14,7 +14,7 @@ export default function Loading() {
       >
         <Loader2 className="w-10 h-10 text-emerald-400 animate-spin" />
         <h2 className="text-xl font-medium text-white tracking-wide">Loading workspace...</h2>
-        <p className="text-sm text-neutral-400">Initializing Kaktus AI Studio</p>
+        <p className="text-sm text-neutral-400">Initializing Openwell AI Studio</p>
       </motion.div>
     </div>
   );

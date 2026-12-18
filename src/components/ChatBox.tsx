@@ -17,6 +17,7 @@ import { findSignalPinReuseConflicts, isCanvasMutationRequest, routeExplicitStep
 import { chatSessionKey, normalizeSessionTitle, type ChatSessionSummary } from '@/lib/session-store';
 import { imageAttachmentDataUrl, isImageAttachment, MAX_IMAGE_ATTACHMENTS, prepareImageAttachments, type ImageAttachment } from '@/lib/agent/image-attachments';
 import { useAuth } from '@/components/AuthProvider';
+import { OpenwellMark } from '@/components/brand/Logo';
 import { diffArduinoSource, extractRepairedArduinoSource, inferArduinoBoard, MAX_FIRMWARE_REPAIR_ATTEMPTS, normalizeArduinoSource, runFirmwareRepairLoop, type FirmwareCompileResult, type FirmwareDiffLine } from '@/lib/agent/firmware-validation';
 import {
   buildPinnedProjectStateLedger,
@@ -286,7 +287,7 @@ function enforceInAppFirmwareGuidance(text: string, target: string): string {
   const guarded = paragraphs.map(paragraph => {
     if (!outOfAppTools.test(paragraph) || !leaveAppAction.test(paragraph)) return paragraph;
     replaced = true;
-    return `Testing stays in Kaktus: ${target}. Open this step's Code Preview, edit and save the sketch here, choose Flash in Kaktus, select the board and USB port, then use this app's Serial Monitor. A compile result is not a physical upload or test; if the board or Kaktus connection service is unavailable, physical testing must wait.`;
+    return `Testing stays in Openwell: ${target}. Open this step's Code Preview, edit and save the sketch here, choose Flash in Openwell, select the board and USB port, then use this app's Serial Monitor. A compile result is not a physical upload or test; if the board or Openwell connection service is unavailable, physical testing must wait.`;
   }).join('');
   return replaced ? guarded.trim() : text;
 }
@@ -383,7 +384,7 @@ async function validateGeneratedFirmware({
       step.code = source;
       reports.push({
         status: 'unverified', stepName: step.phase || 'Firmware', ...testTarget, repairAttempts: 0,
-        note: 'The firmware source is saved and editable, but automatic compilation could not start because the target board was not identified. Select the board in Kaktus Flash to Board when it is available.',
+        note: 'The firmware source is saved and editable, but automatic compilation could not start because the target board was not identified. Select the board in Openwell Flash to Board when it is available.',
       });
       return { reports };
     }
@@ -623,12 +624,12 @@ function FirmwareBuildSummary({ builds }: { builds: FirmwareBuildReport[] }) {
           <p className="mt-1 text-[11px] leading-relaxed text-gray-400">
             <span className="text-gray-300">In-app hardware test target:</span> {build.moduleName} · Step {build.stepNumber} ({build.stepName}) — {build.stepInstruction}
             {build.testCondition ? ` Pass condition: ${build.testCondition}` : ''}
-            {' '}This compile check has not uploaded or physically tested the board. In Kaktus, open that step's Code Preview, save edits, choose Flash in Kaktus, select the board/USB port, then use Serial Monitor.
+            {' '}This compile check has not uploaded or physically tested the board. In Openwell, open that step's Code Preview, save edits, choose Flash in Openwell, select the board/USB port, then use Serial Monitor.
           </p>
           {build.changes && build.changes.length > 0 && (
             <details className="mt-1.5">
               <summary className="w-fit cursor-pointer text-[11px] text-gray-400 hover:text-gray-200">Code changes ({build.changes.filter(change => change.kind === 'added').length} added, {build.changes.filter(change => change.kind === 'removed').length} removed)</summary>
-              <div className="mt-1 max-h-64 overflow-auto rounded border border-gray-800 bg-[#0a0a0a] py-1 font-mono text-[10px]">
+              <div className="mt-1 max-h-64 overflow-auto rounded border border-gray-800 bg-[var(--ide-bg)] py-1 font-mono text-[10px]">
                 {build.changes.slice(0, 200).map((change, changeIndex) => (
                   <div key={`${change.kind}-${change.line}-${changeIndex}`} className={`whitespace-pre-wrap break-all px-2 ${change.kind === 'added' ? 'bg-emerald-950/40 text-emerald-300' : 'bg-red-950/30 text-red-300'}`}>
                     <span className="mr-2 inline-block w-14 text-right text-gray-600">{change.kind === 'added' ? `+${change.line}` : `-${change.line}`}</span>
@@ -652,8 +653,8 @@ function OptionsCard({ block, onSelect }: { block: AgentOptionsBlock, onSelect: 
       animate={{ opacity: 1, y: 0 }}
       className="mt-3 w-full max-w-[95%]"
     >
-      <div className="bg-[#0a0a0a] border border-gray-700/50 rounded-xl overflow-hidden shadow-lg">
-        <div className="px-4 py-3 border-b border-gray-800/60 bg-[#0f0f0f]">
+      <div className="bg-[var(--ide-bg)] border border-gray-700/50 rounded-xl overflow-hidden shadow-lg">
+        <div className="px-4 py-3 border-b border-gray-800/60 bg-[var(--ide-bg)]">
           <div className="flex items-center gap-2 text-gray-200 text-sm font-semibold">
             <Layers size={16} className="text-blue-400" />
             {block.title}
@@ -664,7 +665,7 @@ function OptionsCard({ block, onSelect }: { block: AgentOptionsBlock, onSelect: 
             <button
               key={opt.id}
               onClick={() => onSelect(opt.label)}
-              className="w-full text-left bg-[#141414] hover:bg-[#1a1a1a] border border-gray-800 hover:border-gray-600 rounded-lg px-4 py-3 transition-all group cursor-pointer"
+              className="w-full text-left bg-[var(--ide-panel)] hover:bg-[var(--ide-raised)] border border-gray-800 hover:border-gray-600 rounded-lg px-4 py-3 transition-all group cursor-pointer"
             >
               <div className="flex items-center justify-between">
                 <div>
@@ -694,8 +695,8 @@ function NextStepsCard({ block, onSelect }: { block: AgentNextStepsBlock, onSele
       animate={{ opacity: 1, y: 0 }}
       className="mt-3 w-full max-w-[95%]"
     >
-      <div className="bg-[#0a0a0a] border border-gray-700/50 rounded-xl overflow-hidden shadow-lg">
-        <div className="px-4 py-2.5 border-b border-gray-800/60 bg-[#0f0f0f] flex items-center gap-2">
+      <div className="bg-[var(--ide-bg)] border border-gray-700/50 rounded-xl overflow-hidden shadow-lg">
+        <div className="px-4 py-2.5 border-b border-gray-800/60 bg-[var(--ide-bg)] flex items-center gap-2">
           <CheckCircle2 size={14} className="text-emerald-400" />
           <span className="text-gray-300 text-xs font-semibold">{block.completed}</span>
           <span className="text-gray-600 text-xs">completed. Next Step Pending:</span>
@@ -729,7 +730,7 @@ export function ImplementationPlanCard({ plan, sources, approved, canApprove, on
   const selectedStartIndex = availableStartIndices.includes(startPhaseIndex) ? startPhaseIndex : availableStartIndices[0];
 
   return (
-    <section className="mt-3 w-full max-w-[95%] border border-gray-700/50 bg-[#0a0a0a] rounded-lg overflow-hidden">
+    <section className="mt-3 w-full max-w-[95%] border border-gray-700/50 bg-[var(--ide-bg)] rounded-lg overflow-hidden">
       <header className="px-4 py-3 border-b border-gray-800 flex items-center gap-2">
         <Layers size={16} className="text-gray-300" />
         <h3 className="text-sm font-semibold text-gray-100">{plan.title}</h3>
@@ -769,7 +770,7 @@ export function ImplementationPlanCard({ plan, sources, approved, canApprove, on
             value={selectedStartIndex}
             onChange={event => setStartPhaseIndex(Number(event.target.value))}
             disabled={approved || !canApprove}
-            className="w-full max-w-md bg-[#111] border border-gray-700 rounded-md px-3 py-2 text-xs text-gray-200 disabled:opacity-60"
+            className="w-full max-w-md bg-[var(--ide-panel)] border border-gray-700 rounded-md px-3 py-2 text-xs text-gray-200 disabled:opacity-60"
           >
             {availableStartIndices.map(index => <option key={index} value={index}>{index + 1}. {plan.subsystems[index].name}{index === 0 ? ' · recommended' : ''}</option>)}
           </select>
@@ -781,7 +782,7 @@ export function ImplementationPlanCard({ plan, sources, approved, canApprove, on
             value={startApproach}
             onChange={event => setStartApproach(event.target.value as typeof startApproach)}
             disabled={approved || !canApprove}
-            className="w-full max-w-md bg-[#111] border border-gray-700 rounded-md px-3 py-2 text-xs text-gray-200 disabled:opacity-60"
+            className="w-full max-w-md bg-[var(--ide-panel)] border border-gray-700 rounded-md px-3 py-2 text-xs text-gray-200 disabled:opacity-60"
           >
             <option value="canvas-first">Canvas-first: show the real components and interfaces early</option>
             <option value="recommended">Recommended: follow the dependency order</option>
@@ -917,8 +918,8 @@ function NextModuleCard({
   const needsCustomName = selected?.id === 'custom';
 
   return (
-    <section className="-mx-2 -mt-2 mb-2 w-auto overflow-hidden rounded-t-3xl border-b border-neutral-800 bg-[#0b0b0b]" aria-label="Choose the next module">
-      <header className="border-b border-neutral-800 bg-[#101010] px-3 py-2.5">
+    <section className="-mx-2 -mt-2 mb-2 w-auto overflow-hidden rounded-t-3xl border-b border-neutral-800 bg-[var(--ide-bg)]" aria-label="Choose the next module">
+      <header className="border-b border-neutral-800 bg-[var(--ide-panel)] px-3 py-2.5">
         <p className="text-[10px] font-semibold uppercase tracking-wider text-neutral-400">Module handoff</p>
         <h3 className="mt-1 text-xs font-semibold text-neutral-100">Final step reached: {moduleName}</h3>
         <p className="mt-1 text-[10px] leading-relaxed text-neutral-500">Select what to build next, then submit to continue in the workspace.</p>
@@ -952,7 +953,7 @@ function NextModuleCard({
             onChange={event => setCustomName(event.target.value)}
             placeholder="Name the next module"
             aria-label="Name the next module"
-            className="w-full rounded-md border border-neutral-700 bg-[#111] px-2.5 py-2 text-[11px] text-neutral-200 outline-none placeholder:text-neutral-600 focus:border-neutral-500"
+            className="w-full rounded-md border border-neutral-700 bg-[var(--ide-panel)] px-2.5 py-2 text-[11px] text-neutral-200 outline-none placeholder:text-neutral-600 focus:border-neutral-500"
           />
         )}
       </div>
@@ -1911,7 +1912,7 @@ RULES:
             stepNumber: index + 1,
             stepInstruction: step.instruction || '',
             repairAttempts: 0,
-            note: 'The sketch remains saved and editable, but the background compiler check could not finish. Use Flash to Board in Kaktus to compile it later.',
+            note: 'The sketch remains saved and editable, but the background compiler check could not finish. Use Flash to Board in Openwell to compile it later.',
           }] : []);
           setMessages(previous => previous.map(message => message.role === 'assistant' && message.createdAt === assistantCreatedAt
             ? { ...message, firmwareBuilds: reports, workActions: [...(message.workActions || []), { type: 'progress', text: 'Background firmware check could not finish; the generated code remains in the module.' }] }
@@ -2020,9 +2021,9 @@ RULES:
   };
 
   return (
-    <div className="flex flex-col h-full bg-[#111] text-gray-200 text-sm font-sans relative">
+    <div className="flex flex-col h-full bg-[var(--ide-panel)] text-gray-200 text-sm font-sans relative">
       {/* Header */}
-      <div className="p-3 border-b border-gray-800 flex items-center justify-between bg-[#0a0a0a] min-w-0">
+      <div className="p-3 border-b border-gray-800 flex items-center justify-between bg-[var(--ide-bg)] min-w-0">
           <div className="flex min-w-0 items-center text-gray-300">
             
             <span className="font-semibold text-xs truncate" title={sessionTitle}>{sessionTitle}</span>
@@ -2046,7 +2047,7 @@ RULES:
                     initial={{ opacity: 0, y: -4 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -4 }}
-                    className="absolute right-0 top-9 z-50 w-72 max-h-80 overflow-y-auto border border-gray-700 bg-[#101010] shadow-xl rounded-md p-1"
+                    className="absolute right-0 top-9 z-50 w-72 max-h-80 overflow-y-auto border border-gray-700 bg-[var(--ide-panel)] shadow-xl rounded-md p-1"
                     role="menu"
                     aria-label="Saved chats"
                   >
@@ -2202,7 +2203,7 @@ RULES:
               <FirmwareBuildSummary builds={msg.firmwareBuilds} />
             )}
 
-            <div className={`max-w-[90%] ${msg.role === 'user' ? 'bg-[#2a2a2a] text-white rounded-2xl rounded-tr-sm px-4 py-2 shadow-md' : 'text-gray-300'}`}>
+            <div className={`max-w-[90%] ${msg.role === 'user' ? 'bg-[var(--ide-raised)] text-white rounded-2xl rounded-tr-sm px-4 py-2 shadow-md' : 'text-gray-300'}`}>
               {msg.role === 'assistant' && msg.downgraded && (
                 <div className="mb-2 px-2.5 py-1.5 rounded-lg bg-amber-950/50 border border-amber-700/40 text-[11px] text-amber-300">
                   Fallback model used: <span className="font-mono">{msg.modelUsed}</span>{msg.downgradeReason ? ` — ${msg.downgradeReason}` : ''}
@@ -2231,7 +2232,7 @@ RULES:
                             const match = /language-(\w+)/.exec(className || '');
                             if (!inline && match) {
                               return (
-                                <div className="relative my-4 rounded-xl overflow-hidden border border-gray-700 bg-[#0d0d0d] shadow-lg">
+                                <div className="relative my-4 rounded-xl overflow-hidden border border-gray-700 bg-[var(--ide-bg)] shadow-lg">
                                   <div className="flex items-center justify-between px-4 py-2 bg-gray-800 border-b border-gray-700">
                                     <span className="text-[10px] font-mono text-gray-400 uppercase tracking-wider">{match[1]}</span>
                                     <button 
@@ -2271,7 +2272,7 @@ RULES:
                           th: ({node, ...props}) => <th className="border border-gray-800 bg-gray-900/50 px-3 py-2 font-semibold text-gray-200" {...props} />,
                           td: ({node, ...props}) => <td className="border border-gray-800 px-3 py-2 text-gray-300" {...props} />,
                           blockquote: ({node, ...props}) => <blockquote className="border-l-2 border-blue-500 pl-3 italic text-gray-400 my-2" {...props} />,
-                          pre: ({node, ...props}) => <pre className="bg-[#0a0a0a] border border-gray-800 rounded-md p-3 overflow-x-auto mb-3" {...props} />
+                          pre: ({node, ...props}) => <pre className="bg-[var(--ide-bg)] border border-gray-800 rounded-md p-3 overflow-x-auto mb-3" {...props} />
                         }}
                       >
                         {displayText}
@@ -2354,7 +2355,7 @@ RULES:
             {msg.commands && msg.commands.length > 0 && (
               <div className="mt-3 w-full max-w-[95%]">
                 {msg.commands.map((cmd, i) => (
-                  <div key={i} className="bg-[#0a0a0a] border border-gray-800 rounded-lg p-3 mb-2 flex flex-col gap-2 shadow-sm">
+                  <div key={i} className="bg-[var(--ide-bg)] border border-gray-800 rounded-lg p-3 mb-2 flex flex-col gap-2 shadow-sm">
                     <div className="flex items-center gap-2 text-gray-400 text-xs font-semibold uppercase tracking-wider">
                       <Terminal size={14} className="text-gray-400" />
                       Executing Command
@@ -2381,7 +2382,7 @@ RULES:
 
             {msg.tutorialData && (
               <div className="mt-3 w-full max-w-[95%]">
-                <div className="bg-[#0a0a0a] border border-blue-900/40 rounded-xl overflow-hidden shadow-lg">
+                <div className="bg-[var(--ide-bg)] border border-blue-900/40 rounded-xl overflow-hidden shadow-lg">
                   <div className="bg-gray-900/50 px-3 py-2 border-b border-gray-800 flex items-center justify-between">
                     <div className="flex items-center gap-2 text-gray-200 text-xs font-bold uppercase tracking-wider">
                       <Zap size={14} className="text-gray-300" />
@@ -2468,8 +2469,13 @@ RULES:
         </div>
       ) : (
         <div className="flex-1 flex flex-col items-center justify-center p-6 text-center">
-          <h2 className="text-base font-mono font-bold text-white mb-4 whitespace-nowrap tracking-tight">
-            Serial.println("Hello Maker!");
+          <div className="relative mb-6 grid place-items-center">
+            <span className="absolute h-20 w-20 rounded-full border border-dashed border-[var(--line-2)]" style={{ animation: 'ow-spin 30s linear infinite' }} />
+            <span className="absolute h-16 w-16 rounded-full" style={{ background: 'radial-gradient(circle, var(--accent-soft), transparent 70%)' }} />
+            <OpenwellMark className="w-11 text-[var(--accent)]" glow />
+          </div>
+          <h2 className="text-[15px] font-mono font-semibold text-white mb-3 whitespace-nowrap tracking-tight">
+            <span className="text-gray-500">Serial.</span>println(<span className="text-[var(--accent)]">&quot;Hello Maker!&quot;</span>);
           </h2>
                     <div className="h-6 relative overflow-hidden w-full max-w-sm mx-auto mb-8 flex justify-center items-center">
             <AnimatePresence>
@@ -2492,20 +2498,20 @@ RULES:
       {/* Input Area (Centered if empty, bottom if not) */}
       <div className={`px-4 pb-4 w-full ${messages.length === 0 ? 'mt-auto mx-auto max-w-md' : 'pt-2 bg-transparent'}`}>
         {messages.length === 0 && (
-          <div className="flex flex-col items-start gap-1 mb-4 pl-1">
+          <div className="flex flex-wrap items-center justify-center gap-1.5 mb-4">
             {QUICK_ACTIONS.map(a => (
               <button 
                 key={a.label}
                 onClick={() => isQuotaReached ? onQuotaReached?.() : handleSend(a.prompt)}
-                className="text-[12px] text-gray-400 hover:text-gray-200 flex items-center gap-2 px-2 py-1 rounded-md hover:bg-gray-800/60 transition-all duration-200 w-auto"
+                className="text-[11.5px] text-gray-400 hover:text-[var(--accent)] flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[var(--line)] hover:border-[var(--accent)] bg-[var(--ide-raised)]/60 transition-all duration-200 w-auto cursor-pointer"
               >
-                <Search size={14} className="text-gray-500" />
+                <Search size={12} className="opacity-60" />
                 <span className="font-medium tracking-wide">{a.label}</span>
               </button>
             ))}
           </div>
         )}
-        <div className={`bg-[#212121] border ${isQuotaReached ? 'border-red-500/60 bg-red-950/20 shadow-[0_0_20px_rgba(239,68,68,0.25)]' : 'border-gray-700/50'} rounded-3xl p-2 flex flex-col focus-within:border-gray-500/50 transition-all`}>
+        <div className={`bg-[var(--ide-raised)] border ${isQuotaReached ? 'border-red-500/60 bg-red-950/20 shadow-[0_0_20px_rgba(239,68,68,0.25)]' : 'border-gray-700/50'} rounded-3xl p-2 flex flex-col focus-within:border-gray-500/50 transition-all`}>
           {nextModuleTutorial && (
             <NextModuleCard
               key={`${latestTutorialMessageIndex}-${nextModuleName}-${nextModuleChoices.map(choice => choice.id).join('-')}`}

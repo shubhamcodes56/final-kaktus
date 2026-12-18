@@ -185,7 +185,7 @@ CONVERSATIONAL RULES:
   ];
 
   return (
-    <div className="flex flex-col h-full bg-[#111]">
+    <div className="flex flex-col h-full bg-[var(--ide-panel)]">
       {/* Header */}
       <div className="p-3 border-b border-gray-800/60">
         <div className="flex items-center gap-2 mb-2">
@@ -211,7 +211,7 @@ CONVERSATIONAL RULES:
                 <button
                   key={i}
                   onClick={() => setInput(qp.prompt)}
-                  className="block w-full text-left px-3 py-2 rounded-lg bg-[#1a1a1a] border border-gray-800 text-xs text-gray-400 hover:text-gray-200 hover:border-emerald-800 transition-colors"
+                  className="block w-full text-left px-3 py-2 rounded-lg bg-[var(--ide-raised)] border border-gray-800 text-xs text-gray-400 hover:text-gray-200 hover:border-emerald-800 transition-colors"
                 >
                   {qp.label}
                 </button>
@@ -229,8 +229,8 @@ CONVERSATIONAL RULES:
           >
             <div className={`max-w-[90%] rounded-xl px-3 py-2 text-xs leading-relaxed ${
               msg.role === 'user'
-                ? 'bg-[#2a2a2a] text-emerald-200 border border-emerald-700/30'
-                : 'bg-[#1a1a1a] text-gray-300 border border-gray-800/50'
+                ? 'bg-[var(--ide-raised)] text-emerald-200 border border-emerald-700/30'
+                : 'bg-[var(--ide-raised)] text-gray-300 border border-gray-800/50'
             }`}>
               {msg.downgraded && (
                 <div className="mb-1.5 px-2 py-1 rounded bg-amber-950/50 border border-amber-700/40 text-[10px] text-amber-300">
@@ -242,7 +242,7 @@ CONVERSATIONAL RULES:
               )}
               {msg.sources && msg.sources.length > 0 && <div className="mt-2 space-y-1 border-t border-gray-800 pt-2">{msg.sources.slice(0, 6).map(source => <a key={source.uri} href={source.uri} target="_blank" rel="noreferrer" className="block text-[10px] text-blue-400 hover:underline">{source.title}</a>)}</div>}
               {msg.parsedPCB && (
-                <div className="mt-2 p-2 rounded-lg bg-[#1e1e1e] border border-gray-700">
+                <div className="mt-2 p-2 rounded-lg bg-[var(--ide-raised)] border border-gray-700">
                   <div className="flex items-center gap-1.5 text-gray-200 font-medium mb-1">
                     <CircuitBoard size={12} />
                     PCB Design Generated
@@ -282,7 +282,7 @@ CONVERSATIONAL RULES:
             onChange={e => setInput(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && !e.shiftKey && handleSend()}
             placeholder="Design a PCB for..."
-            className="flex-1 bg-[#1a1a1a] border border-gray-800 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 outline-none focus:border-emerald-600 transition-colors"
+            className="flex-1 bg-[var(--ide-raised)] border border-gray-800 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 outline-none focus:border-emerald-600 transition-colors"
             disabled={isLoading || !apiKey}
           />
           <button
